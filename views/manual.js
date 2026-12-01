@@ -5,7 +5,7 @@
    画面ごとにハッシュを分けているので、LINE やスマホの「戻る」でマニュアルのトップに戻れる。上に「文字 大」の切り替え
    参考アプリは暗証番号で入るが、こちらは LINE で本人が分かるので、職種（看護職）と役割（承認者・管理者）で見られる人を決める
    views/portal.js（I.portalTools・portalFrom）を先に読み込むこと
-   GAS とのやりとり: manual（kiroku-app の docs/api.md「相談AI」） */
+   GAS とのやりとり: manual（見本の返事（core.js の Demo・views/*-demo.js）の形「相談AI」） */
 (function () {
   'use strict';
   var I = window.IPPO, app = I.app, api = I.api, esc = I.esc;

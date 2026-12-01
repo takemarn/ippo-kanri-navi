@@ -1,7 +1,7 @@
 /* 相談AI（社内ポータル）の見本データ（見本モードのときだけ使う）。
    規程・マニュアルの文章はすべて見本として新しく書いたもので、実際の規程ではない。本番はスプレッドシートの
-   「規程」「規程本文」「マニュアル」「ポータル」「組織」「駐車場」シートから GAS が返す（kiroku-app の docs/api.md「相談AI」）。
-   検索のしくみ（searchDocs）は kiroku-app の gas/src/util.js と同じ決まり
+   「規程」「規程本文」「マニュアル」「ポータル」「組織」「駐車場」シートから GAS が返す（見本の返事（core.js の Demo・views/*-demo.js）の形「相談AI」）。
+   検索のしくみ（searchDocs）は 以前の GAS（kiroku-app。今は削除）と同じ決まり
    【GAS側にも要る】画面の作り込みで足した項目（どれも空なら今までどおりに出る）:
      manual の 連絡先[].施設 … 施設ごとに電話番号がちがうとき。2つ以上あると急変の画面で「どの施設ですか？」を出す。空の行はどの施設でも出す
      manual の ガイド[].絵   … 場面カードの絵の名前（任意。fall・note・pill・home・bath・thermo・bandage・eye・phone・ambulance・steth・sprout・book のどれか。空なら題やキーワードから画面が選ぶ）

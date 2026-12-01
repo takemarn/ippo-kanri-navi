@@ -5,7 +5,7 @@
    「停める」を押した時刻から、選んだ時間（ふつう8時間）後を空き予定にする。予定を過ぎた車は「予定超過」
    開いている間は1分ごとに表示をし直す（「まもなく」「予定超過」が時間で変わるため）
    views/portal.js（I.portalTools）を先に読み込むこと
-   GAS とのやりとり: parking / parkIn / parkOut（kiroku-app の docs/api.md「相談AI」） */
+   GAS とのやりとり: parking / parkIn / parkOut（見本の返事（core.js の Demo・views/*-demo.js）の形「相談AI」） */
 (function () {
   'use strict';
   var I = window.IPPO, app = I.app, api = I.api, esc = I.esc;

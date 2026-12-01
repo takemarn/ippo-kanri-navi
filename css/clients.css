@@ -301,6 +301,7 @@ button.cl-cc-link:active { transform: scale(.985); }
 .k-dr { --kc: #8a46d8; }
 .k-hh { --kc: #e08a00; }
 .k-ac { --kc: #d23a4a; }
+.k-vn { --kc: #d0457a; }
 
 /* ---------- 記録カード（左に種別の色帯、種別は札） ---------- */
 .cl-rec { position: relative; padding-left: 18px; overflow: hidden; }
