@@ -1,6 +1,33 @@
-# IPPO管理ナビ（画面）
+# 一歩管理ナビ
 
-株式会社IPPO の職員向けアプリ「IPPO管理ナビ」の、LINE の中で開く画面（LIFF）です。素の HTML/CSS/JS でビルドはありません。GitHub Pages で `https://takemarn.github.io/ippo-kanri-navi/` として公開しています（リポジトリ名は ippo-navi から ippo-kanri-navi に変わりました）。
+株式会社IPPO・株式会社よかれの職員向けアプリ「一歩管理ナビ」です。公式LINE の中で開く画面（LIFF）で、職員はここだけに入力します。
+
+## どこに何を置くか
+
+| もの | 置き場所 |
+| --- | --- |
+| 企画・仕様・決めごと・分担・進み具合・みんなの声 | Notion の「一歩管理ナビ」ページ（**こちらが正**。このリポジトリには書かない） |
+| プログラム（画面・GAS） | この GitHub リポジトリ |
+| 利用者データ | Google スプレッドシート（全事業所共通で1つ。リポジトリには置かない） |
+
+プログラムが書けなくても大丈夫です。進め方は [docs/collaborate.md](docs/collaborate.md) を見てください（意見も決めごとも Notion に書く → 要るプログラムは Claude が作ってここに書き込む）。
+
+## フォルダの説明
+
+| フォルダ | 中身 |
+| --- | --- |
+| （いちばん上）`index.html` `core.js` `style.css` `config.js` | 画面の入口と共通部品（くわしくは下の「ファイル」） |
+| `views/` `css/` | 画面ごとのプログラムと見た目 |
+| `richmenu/` | LINE のトーク画面の下に出る6つのメニュー |
+| `img/` | ロゴなどの画像（自社で作ったもの） |
+| `gas/` | Google スプレッドシート側で動くプログラム（Apps Script）。`clients-readonly`（利用者を見るだけ）・`visit-records`（看護記録の保存）・`user-db`（利用者DBを見る・書く・直す下書き、まだつないでいない） |
+| `docs/` | 説明書き（共同作業の進め方など） |
+
+---
+
+## 画面（LIFF）のくわしい説明
+
+LINE の中で開く画面です。素の HTML/CSS/JS でビルドはありません。GitHub Pages で `https://takemarn.github.io/ippo-kanri-navi/` として公開しています（リポジトリ名は ippo-navi から ippo-kanri-navi に変わりました）。
 
 データの受け取りや保存は GAS（Google Apps Script）が行います。この画面は LINE の本人情報を GAS に渡すだけで、データを持ちません。
 
@@ -10,6 +37,7 @@
 | --- | --- | --- |
 | `gas/clients-readonly/` | 管理シートの利用者を**見るだけ**（利用者一覧・情報閲覧） | `CLIENTS_API_URL` |
 | `gas/visit-records/` | **看護記録を保存**（登録・写真・過去の記録）。スプレッドシートに付けて使う | `VISIT_API_URL` |
+| `gas/user-db/` | 利用者DBを**見る・書く・直す**下書き（まだどこにもつないでいない。`gas/user-db/README.md`） | （まだなし） |
 
 経費・勤怠・承認・シフト・タスク・相談AI などは、まだ受け取る GAS がありません（見本のデータで動く）。作るときは、見本の返事（`core.js` の `Demo`、`views/*-demo.js`）と下の表の形に合わせてください。
 

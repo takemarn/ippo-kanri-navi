@@ -13,7 +13,7 @@
 
 ## 登録のしかた
 
-1. LINE Developers で LIFF アプリを作り、エンドポイント URL を `https://takemarn.github.io/ippo-navi/`、サイズを「Full」にする。
+1. LINE Developers で LIFF アプリを作り、エンドポイント URL を `https://takemarn.github.io/ippo-kanri-navi/`、サイズを「Full」にする。
 2. `richmenu.json` の `LIFF_ID`（6 か所）を、できた LIFF ID（例 `2001234567-AbCdEfGh`）に置き換える。
 3. チャネルアクセストークンを手元の環境変数 `TOKEN` に入れ（ファイルには書かない）、次を順に実行する。
 
