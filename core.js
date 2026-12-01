@@ -4,14 +4,20 @@
 
   var CFG = window.IPPO_CONFIG || {};
   var DEMO = !CFG.LIFF_ID || !CFG.API_URL;
-  // 利用者一覧だけ本物: 見本モードのまま、利用者の action だけ見るだけの GAS（CLIENTS_API_URL）に送る。LINE のログインはする
+  // 利用者だけ本物: 見本モードのまま、利用者の action だけ GAS（CLIENTS_API_URL = gas/clients）に送る。LINE のログインはする
+  //   利用者の登録・修正の申請と承認も本物（承認したときだけ管理シートに書く）。承認待ち・自分の申請は、本物と見本（経費など）を合わせて出す
   // 看護記録だけ本物: VISIT_API_URL（gas/visit-records）が入っていれば、看護記録の登録・写真・記録一覧はそこへ送る
   var VISIT = DEMO && !!(CFG.LIFF_ID && CFG.VISIT_API_URL);
   var VISIT_ACTIONS = ['visitMe', 'visitJoin', 'visitMonth', 'addVisitRecord', 'addRecord', 'addNoteRecord', 'uploadVisitPhoto', 'clientRecords', 'searchRecords'];
   var LIVE = DEMO && !!(CFG.LIFF_ID && (CFG.CLIENTS_API_URL || CFG.VISIT_API_URL));
   var LIVE_ACTIONS = ['searchClients', 'clientInfo', 'clientPhoto', 'clientRecords', 'searchRecords',
     'addRecord', 'deleteRecord', 'requestClientChange', 'uploadClientPhoto',
-    'whoami', 'staffList', 'staffApprove', 'staffReject', 'staffUpdate', 'staffRemove'];
+    'whoami', 'staffList', 'staffApprove', 'staffReject', 'staffUpdate', 'staffRemove', 'clientFields', 'revertRequest'];
+  // 本物と見本の両方から読んで合わせるもの（見本の利用者申請は外す）
+  var MERGE_ACTIONS = ['pendingApprovals', 'myRequests'];
+  // 申請IDで行き先を決めるもの: 本物の利用者申請（CLI-年月日-時分秒-番号）は GAS、ほかは見本
+  var BY_ID_ACTIONS = ['decide', 'cancelRequest', 'deleteRequest', 'viewAttachment'];
+  function liveId(d) { return /^CLI-\d{8}-\d{6}-\d{3}$/.test(String((d && d.申請ID) || '')); }
   var state = { idToken: null, me: null, options: null };
   var app = document.getElementById('app');
 
@@ -43,11 +49,15 @@
   function backLink(href, label) { return backHtml(href, label); }
 
   // ---------- GAS とのやりとり ----------
-  function api(action, data, retried) {
+  function api(action, data, retried, to) {
     var url = CFG.API_URL;
-    if (DEMO) {
+    if (to === 'live') url = CFG.CLIENTS_API_URL;
+    else if (DEMO) {
+      var cl = LIVE && CFG.CLIENTS_API_URL;
       if (VISIT && VISIT_ACTIONS.indexOf(action) >= 0) url = CFG.VISIT_API_URL;
-      else if (LIVE && CFG.CLIENTS_API_URL && LIVE_ACTIONS.indexOf(action) >= 0) url = CFG.CLIENTS_API_URL;
+      else if (cl && LIVE_ACTIONS.indexOf(action) >= 0) url = CFG.CLIENTS_API_URL;
+      else if (cl && MERGE_ACTIONS.indexOf(action) >= 0) return mergeLive(action, data);
+      else if (cl && BY_ID_ACTIONS.indexOf(action) >= 0 && liveId(data)) url = CFG.CLIENTS_API_URL;
       else return Demo.call(action, data || {});
     }
     var ctl = window.AbortController ? new AbortController() : null;
@@ -69,9 +79,17 @@
       if (res.ok) return res.data;
       var e = new Error(res.message || 'エラーが起きました'); e.code = res.code; e.details = res.details || []; e.reason = res.reason || ''; e.data = res.data || null;
       // LINE の本人確認の期限切れは、1回だけ取り直してやり直す
-      if (e.reason === 'token' && !retried && renewToken()) return api(action, data, true);
+      if (e.reason === 'token' && !retried && renewToken()) return api(action, data, true, to);
       if (e.reason === 'token') e.message = 'LINE の本人確認の期限が切れました。LINE を閉じて、もう一度開いてください';
       throw e;
+    });
+  }
+  // 本物（利用者の申請）と見本（経費・勤怠・タスク）を合わせる。本物が読めないとき（許可待ち・通信）は見本だけ出す
+  function mergeLive(action, data) {
+    var live = api(action, data, false, 'live').catch(function (e) { console.warn('利用者の申請を読めませんでした', e && e.code); return []; });
+    return Promise.all([live, Demo.call(action, data || {})]).then(function (r) {
+      var demo = (r[1] || []).filter(function (x) { return x.申請種類 !== '利用者登録' && x.申請種類 !== '利用者修正'; });
+      return (r[0] || []).concat(demo);
     });
   }
   // LINE の IDトークン。送る前には取り直さない（入力中に画面が読み直されないように）。期限切れは GAS の 401（reason: token）で知る
@@ -381,7 +399,7 @@
   // ---------- 起動 ----------
   function start() {
     document.getElementById('demo').hidden = !DEMO;
-    if (LIVE) document.getElementById('demo').textContent = '見本モード：' + (CFG.CLIENTS_API_URL ? '利用者一覧は本物（管理シートを見るだけ）' : '') +
+    if (LIVE) document.getElementById('demo').textContent = '見本モード：' + (CFG.CLIENTS_API_URL ? '利用者の情報は本物（登録・修正は承認したときだけ管理シートに書きます）' : '') +
       (CFG.CLIENTS_API_URL && VISIT ? '、' : '') + (VISIT ? '看護記録は本物（登録すると保存されます）' : '') + '。ほかの画面は架空のデータで、送信しても保存されません。';
     // liff.line.me/LIFF_ID#apply で開かれたとき、行き先が liff.state に入って届くことがあるので拾っておく
     var st = new URLSearchParams(location.search).get('liff.state') || '';

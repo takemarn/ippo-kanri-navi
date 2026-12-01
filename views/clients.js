@@ -16,8 +16,14 @@
   var I = window.IPPO, app = I.app, state = I.state, api = I.api, esc = I.esc, toast = I.toast;
 
   var STATUS = ['居住中', '入院中', '退居', '登録なし'];
-  // 利用者一覧だけ本物（管理シートを見るだけ）のときは、書く・申請する入口を出さない
+  // 利用者が本物（gas/clients）のときは、記録を書く入口は出さない。登録・修正の申請は「全部見られる」職員にだけ出す（whoami の 申請）
   var RO = !!I.CLIENTS_LIVE;
+  // 本物のとき、申請できる人なら fn を呼ぶ（許可待ち・一部だけの人には何も出さない）
+  function ifCanRequest(fn) {
+    if (!RO || !I.liveMe) return;
+    var g = I.gen;
+    I.liveMe().then(function (me) { if (g === I.gen && me && me.申請) fn(); }, function () {});
+  }
   // 看護記録だけ本物（gas/visit-records）のときは、見るだけでも看護記録と過去の記録は使える
   var VISIT = !!I.VISIT_LIVE;
   if (RO) STATUS = ['居住中', '入居予定', '退居'];
@@ -283,7 +289,7 @@
       '<button type="button" class="cl-go" id="cl-search"><svg class="cl-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>利用者を探す</button>' +
       (canNote() ? '<hr class="cl-hr">' + lab('申し送り一覧', 'HANDOVERS', true, 'h2') + '<p class="cl-desc cl-out">施設を押すと、その施設の全員の申し送りを新しい順に見られます。</p>' +
         '<div class="cl-ops cl-facs">' + facilities().map(facCard).join('') + '</div>' : '') +
-      (RO ? '<p class="cl-note">' + (VISIT ? 'いまは利用者の情報を見ることと、記録（申し送り・看護・介護・施設・往診・訪問歯科・鍼灸・訪問美容）を書くことができます。登録の申請は、まだ使えません。' : 'いまは管理シートの利用者の情報を見るだけです。記録を書く・探す、登録の申請は、まだ使えません。') + '</p>' : '<hr class="cl-hr">' +
+      (RO ? '<p class="cl-note">' + (VISIT ? 'いまは利用者の情報を見ることと、記録（申し送り・看護・介護・施設・往診・訪問歯科・鍼灸・訪問美容）を書くことができます。' : 'いまは利用者の情報を見ることができます。記録を書く・探すのは、まだ使えません。') + '</p><div id="cl-live-new"></div>' : '<hr class="cl-hr">' +
       lab('記録を探す', 'FIND RECORDS', true, 'h2') + '<p class="cl-desc cl-out">全員の記録の中から、種類や日付で探します（人を決めずに探すとき）。</p>' +
       sec('記録の種類', chips('rkind', RECORD_KINDS, cur.rq.種別, true, '記録の種類'), '選ばなければ、すべての種類が出ます。', 'TYPE') +
       sec('日付', dateRange(cur.rq), '1日だけ見るときは「この日だけ」に入れてください（開始日・終了日より優先）。', 'DATE') +
@@ -311,6 +317,11 @@
       }
     });
     onEnter(document.getElementById('cl-name'), function () { document.getElementById('cl-search').click(); });
+    ifCanRequest(function () {
+      var box = document.getElementById('cl-live-new'); if (!box) return;
+      box.innerHTML = '<div class="cl-card cl-newcard">' + lab('新しい利用者の登録', 'NEW') + '<p class="cl-desc">新しく入居される方を登録する申請です。承認されると、管理シートに入って、この一覧に出ます。</p>' +
+        '<button type="button" class="cl-clear" id="cl-new"><span aria-hidden="true" class="cl-plus">＋</span>新しい利用者を登録する</button></div>';
+    });
     if (RO && I.liveStaffLink) I.liveStaffLink(app.querySelector('.cl-shell')); // 許可できる人に「職員の許可」の入口（views/staff.js）
   }
   function dateRange(q) {
@@ -432,9 +443,16 @@
         '<i class="cl-op-go" aria-hidden="true"></i></a>' +
         (VISIT ? '<a class="cl-op k-view" href="#user-records"><small aria-hidden="true">RECORDS</small><b>過去の記録</b><span>申し送り・看護・介護・往診などの記録を、種類ごとに見る</span><i class="cl-op-go" aria-hidden="true"></i></a>' +
           '<a class="cl-op k-view" href="#user-report"><small aria-hidden="true">REPORT</small><b>報告書の下書き</b><span>その月の看護記録から、報告書の病状の経過を作る</span><i class="cl-op-go" aria-hidden="true"></i></a>' : '') +
-        '</div>');
+        '</div><div id="cl-live-edit"></div>');
       fillPhotos();
       trackClicks(onWriteTap);
+      // 本物では「登録をやめる（削除）」は無い（行は消さない。退去日・逝去日を入れる申請にする）ので、そのまま「内容を直す」へ
+      ifCanRequest(function () {
+        var box = document.getElementById('cl-live-edit'); if (!box) return;
+        box.innerHTML = lab('そのほか', 'MORE', true, 'h2') + '<div class="cl-subops"><a class="cl-chip" href="#user-edit" id="cl-live-fix">登録内容を直す（申請）</a></div>' +
+          '<p class="cl-desc">退居・ご逝去のときも、ここで退居日・ご逝去の日を入れて申請してください。承認されると管理シートに入ります。</p>';
+        box.querySelector('#cl-live-fix').addEventListener('click', function () { cur.edit = { 種類: '置換', 利用者ID: cur.id }; save(); });
+      });
       return;
     }
     app.innerHTML = shell('利用者操作', 'この方について、記録を書くか、情報を見るかを選んでください。', '#users-result',
@@ -770,15 +788,21 @@
     if (ed.種類 !== '新規' && String(ed.利用者ID) !== String(cur.id)) { location.replace('#user'); return; }
     var isNew = ed.種類 === '新規';
     var title = isNew ? '利用者の新規登録' : '登録内容を直す';
-    app.innerHTML = shell(title, isNew ? '名前・ふりがな・施設は必ず入れてください。ほかは分かる所だけで大丈夫です。申請して承認されると一覧に出ます。'
+    app.innerHTML = shell(title, isNew ? (RO ? '名前・ふりがなは必ず入れてください。' : '名前・ふりがな・施設は必ず入れてください。') + 'ほかは分かる所だけで大丈夫です。申請して承認されると一覧に出ます。'
       : (ed.種類 === '削除' ? 'この方の登録をやめる申請をします。承認されると、状態が「登録なし」になります。' : '直したい所だけ書き換えて、いちばん下の「申請する」を押してください。直した所には「変更」の印が付きます。'),
       isNew ? '#users' : '#user',
       (isNew ? '' : clientCard(cur.card)) + '<div id="cl-edit"></div>');
     fillPhotos();
-    if (isNew) return drawEdit(ed, categoriesTemplate());
+    if (RO && ed.種類 === '削除') { location.replace('#user'); return; } // 本物では削除の申請は無い
+    if (isNew && !RO) return drawEdit(ed, categoriesTemplate());
     function run() {
       var el = document.getElementById('cl-edit'); if (!el) return;
-      el.innerHTML = skel('今の登録内容を読み込み中...', 3, 'field');
+      el.innerHTML = skel(isNew ? '入力する項目を読み込み中...' : '今の登録内容を読み込み中...', 3, 'field');
+      // 本物の新規は、管理シートの見出しから入力欄を作る（clientFields）
+      if (isNew) return api('clientFields').then(keep(function (cats) {
+        state.options = Object.assign({}, state.options || {}, { 利用者項目: cats });
+        drawEdit(ed, categoriesTemplate());
+      })).catch(keep(function (e) { showFail(document.getElementById('cl-edit'), e, run); }));
       api('clientInfo', { 利用者ID: cur.id }).then(keep(function (r) { drawEdit(ed, r.カテゴリ); }))
         .catch(keep(function (e) { showFail(document.getElementById('cl-edit'), e, run); }));
     }
@@ -792,6 +816,8 @@
   function fieldInput(cat, f, i) {
     var key = cat + '/' + f.項目, id = 'e' + i, v = f.値 || '';
     if (f.項目 === '利用者ID' || f.項目 === '年齢') return '';
+    // 本物: 状態は日付から決まる、施設は1つだけなので、入力欄を出さない
+    if (RO && cat === '利用者データ' && (f.項目 === 'ステータス' || f.項目 === '施設名')) return '';
     var inner;
     // data-orig には「画面に出した値」を入れる（出せなかった値を空として送り、消してしまわないように）
     function pick(list, dflt) {

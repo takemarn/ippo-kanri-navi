@@ -1,4 +1,4 @@
-/* 職員の許可（利用者一覧が本物のときだけ使う。GAS: gas/clients-readonly の whoami / staffList / staffApprove / staffReject / staffUpdate / staffRemove）
+/* 職員の許可（利用者一覧が本物のときだけ使う。GAS: gas/clients の whoami / staffList / staffApprove / staffReject / staffUpdate / staffRemove）
    #staff … LINE から開いた職員が「許可待ち」に並ぶので、許可できる人が名前とアイコンを確かめて許可する。
             許可するときに「全部見られる／一部だけ」と「この人も許可できる」を選ぶ。許可した職員の範囲の変更・外すもここ。
    ほかの画面へ: I.liveHome（入口の画面に、許可待ちのお知らせ）、I.liveStaffLink（利用者一覧の画面に、この画面への入口）
@@ -19,6 +19,7 @@
     });
     return meP;
   }
+  I.liveMe = liveMe; // 利用者の画面が「申請できる人か」を見るのに使う（views/clients.js）
   function keep(fn) { var g = I.gen; return function () { if (g === I.gen) return fn.apply(this, arguments); }; }
   function md(s) { var m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(s || ''); return m ? Number(m[2]) + '月' + Number(m[3]) + '日 ' + m[4] + ':' + m[5] : ''; }
   function face(p) {
