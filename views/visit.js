@@ -132,24 +132,31 @@
   function viewVisit() {
     if (!K.needClient()) return;
     if (K.RO && !K.VISIT) { location.replace('#user'); return; }
-    if (who) return draw();
-    app.innerHTML = '<div class="cl-loading" role="status"><p class="cl-loading-t"><span class="cl-spin" aria-hidden="true"></span>看護記録の準備中...</p></div>';
+    ensureWho('看護記録', draw, viewVisit);
+  }
+  // 本人の名前（職員シート）を確かめてから onReady(who) を呼ぶ。まだ ○ が無い人には名前の申請を出す。
+  // 介護記録（views/clients.js の #user-write）も I.visitEnsure で同じものを使う
+  function ensureWho(title, onReady, retry) {
+    if (who) return onReady(who);
+    app.innerHTML = '<div class="cl-loading" role="status"><p class="cl-loading-t"><span class="cl-spin" aria-hidden="true"></span>' + esc(title) + 'の準備中...</p></div>';
     var g = I.gen;
     api('visitMe', {}).then(function (r) {
       who = r || {};
       if (I.VISIT_LIVE && who.氏名) { var w = document.getElementById('who'); if (w) w.textContent = who.氏名; } // 右上の名前も職員シートの名前に
-      if (g === I.gen) draw();
+      if (g === I.gen) onReady(who);
     }).catch(function (e) {
       if (g !== I.gen) return;
-      if (e && e.reason === 'notStaff') return joinForm(e);
-      app.innerHTML = K.shell('看護記録', '', '#user', K.failHtml(e) + '<button type="button" class="cl-go" id="v-retry">もう一度読み込む</button>');
-      document.getElementById('v-retry').addEventListener('click', viewVisit);
+      if (e && e.reason === 'notStaff') return joinForm(e, title, retry);
+      app.innerHTML = K.shell(title, '', '#user', K.failHtml(e) + '<button type="button" class="cl-go" id="v-retry">もう一度読み込む</button>');
+      document.getElementById('v-retry').addEventListener('click', retry);
     });
   }
+  I.visitEnsure = ensureWho;
   // まだ職員シートで ○ が無い人: 自分の名前を入れて申請する（管理者が名前と LINE の名前を見て ○ を付ける）
-  function joinForm(e) {
+  function joinForm(e, title, retry) {
     var d = (e && e.data) || {}, applied = d.申請した名前 || '';
-    app.innerHTML = K.shell('看護記録', '', '#user',
+    title = title || '看護記録'; retry = retry || viewVisit;
+    app.innerHTML = K.shell(title, '', '#user',
       '<section class="cl-card vs-card vs-join">' + K.lab(applied ? '申請しています' : 'はじめての方へ', 'JOIN', false, 'h2') +
         '<p class="cl-desc vs-join-t">' + esc(e.message) + '</p>' +
         '<label class="vs-f"><span class="vs-l">お名前（フルネーム）</span><input id="v-jname" class="cl-input" autocomplete="name" placeholder="例: 見本 花子" value="' + esc(applied || '') + '"></label>' +
@@ -166,9 +173,9 @@
       var g = I.gen;
       api('visitJoin', { 氏名: name }).then(function (r) {
         if (g !== I.gen) return;
-        if (r && r.状態 === '登録済み') { who = null; viewVisit(); return; }
+        if (r && r.状態 === '登録済み') { who = null; retry(); return; }
         toast('申請しました');
-        joinForm({ message: '「' + name + '」で申請しました。管理者が確かめて ○ を付けると、看護記録を書けるようになります。', data: { 申請した名前: name, LINEの名前: d.LINEの名前 } });
+        joinForm({ message: '「' + name + '」で申請しました。管理者が確かめて ○ を付けると、記録を書けるようになります。', data: { 申請した名前: name, LINEの名前: d.LINEの名前 } }, title, retry);
       }).catch(function (x) {
         if (g !== I.gen) return;
         btn.disabled = false; btn.textContent = 'この名前で申請する';
@@ -176,7 +183,7 @@
       });
     });
     var rc = document.getElementById('v-recheck');
-    if (rc) rc.addEventListener('click', function () { who = null; viewVisit(); });
+    if (rc) rc.addEventListener('click', function () { who = null; retry(); });
   }
   function draw() {
     var cur = K.cur(), c = cur.card || {};

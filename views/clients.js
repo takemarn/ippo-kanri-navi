@@ -281,7 +281,7 @@
       sec('いまの状態', chips('st', STATUS, cur.q.ステータス, true, 'いまの状態'), '選ばなければ、すべての状態の方が出ます。', 'STATUS') +
       sec('施設', chips('fac', facilities(), cur.q.施設, true, '施設'), '', 'FACILITY') +
       '<button type="button" class="cl-go" id="cl-search"><svg class="cl-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>利用者を探す</button>' +
-      (RO ? '<p class="cl-note">' + (VISIT ? 'いまは利用者の情報を見ることと、看護記録を書くことができます。ほかの記録は、まだ使えません。' : 'いまは利用者の情報を見ることができます。記録を書く・探すのは、まだ使えません。') + '</p><div id="cl-live-new"></div>' : '<hr class="cl-hr">' +
+      (RO ? '<p class="cl-note">' + (VISIT ? 'いまは利用者の情報を見ることと、看護記録・介護記録を書くことができます。ほかの記録は、まだ使えません。' : 'いまは利用者の情報を見ることができます。記録を書く・探すのは、まだ使えません。') + '</p><div id="cl-live-new"></div>' : '<hr class="cl-hr">' +
       lab('記録を探す', 'FIND RECORDS', true, 'h2') + '<p class="cl-desc cl-out">全員の記録の中から、種類や日付で探します（人を決めずに探すとき）。</p>' +
       sec('記録の種類', chips('rkind', RECORD_KINDS, cur.rq.種別, true, '記録の種類'), '選ばなければ、すべての種類が出ます。', 'TYPE') +
       sec('日付', dateRange(cur.rq), '1日だけ見るときは「この日だけ」に入れてください（開始日・終了日より優先）。', 'DATE') +
@@ -376,17 +376,20 @@
     ];
     var WRITE_NOTE = { 看護記録: 'バイタル・処置など', 介護記録: '食事・入浴・排せつなど', 施設記録: '居室・設備のこと', 往診: '医師の診察のこと' };
     if (RO) {
-      app.innerHTML = shell('利用者操作', VISIT ? '看護記録を書くか、情報を見るかを選んでください。' : 'いまは情報を見るだけです。記録を書くのは、まだ使えません。', '#users-result',
+      app.innerHTML = shell('利用者操作', VISIT ? '記録を書くか、情報を見るかを選んでください。' : 'いまは情報を見るだけです。記録を書くのは、まだ使えません。', '#users-result',
         clientCard(cur.card) +
         (VISIT ? lab('記録を書く', 'WRITE', true, 'h2') + '<div class="cl-wgrid"><a class="cl-wt k-vn" href="#user-visit"><span class="cl-wt-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></span>' +
-          '<b>看護記録</b><span>バイタル・観察・ケア・写真</span></a></div>' : '') +
+          '<b>看護記録</b><span>バイタル・観察・ケア・写真</span></a>' +
+          '<a class="cl-wt k-cr" href="#user-write" data-kind="介護記録"><span class="cl-wt-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></span>' +
+          '<b>介護記録</b><span>食事・入浴・排せつなど</span></a></div>' : '') +
         lab('見る', 'VIEW', true, 'h2') +
         '<div class="cl-ops"><a class="cl-op k-view" href="#user-info"><small aria-hidden="true">OVERVIEW</small><b>情報閲覧</b><span>部屋番号・介護度・入居日などを見る</span>' +
         '<i class="cl-op-go" aria-hidden="true"></i></a>' +
-        (VISIT ? '<a class="cl-op k-view" href="#user-records"><small aria-hidden="true">RECORDS</small><b>過去の記録</b><span>これまでの看護記録を新しい順に見る</span><i class="cl-op-go" aria-hidden="true"></i></a>' +
+        (VISIT ? '<a class="cl-op k-view" href="#user-records"><small aria-hidden="true">RECORDS</small><b>過去の記録</b><span>これまでの看護記録・介護記録を新しい順に見る</span><i class="cl-op-go" aria-hidden="true"></i></a>' +
           '<a class="cl-op k-view" href="#user-report"><small aria-hidden="true">REPORT</small><b>報告書の下書き</b><span>その月の看護記録から、報告書の病状の経過を作る</span><i class="cl-op-go" aria-hidden="true"></i></a>' : '') +
         '</div><div id="cl-live-edit"></div>');
       fillPhotos();
+      trackClicks(function (e) { var k = e.target.closest('[data-kind]'); if (k) { cur.kind = k.dataset.kind; save(); } });
       // 本物では「登録をやめる（削除）」は無い（行は消さない。退去日・逝去日を入れる申請にする）ので、そのまま「内容を直す」へ
       ifCanRequest(function () {
         var box = document.getElementById('cl-live-edit'); if (!box) return;
@@ -522,9 +525,18 @@
   function showLabel(cat, k) { return cat === '利用者データ' ? ({ 氏名: '名前', ふりがな: 'フリガナ', ステータス: '状態（ステータス）' }[k] || k) : k; }
 
   // ---------- 記録入力（看護記録・介護記録・施設記録・往診。4つとも同じ形） ----------
+  // 本物で書けるのは介護記録だけ（gas/visit-records の「介護記録」シート）。書いた人は職員シートの名前（直せない）
+  var LIVE_WRITE = ['介護記録'];
   function viewWrite() {
     if (!needClient()) return;
     var kind = WRITE_KINDS.indexOf(cur.kind) >= 0 ? cur.kind : '看護記録';
+    if (RO) {
+      if (!VISIT || LIVE_WRITE.indexOf(kind) < 0 || !I.visitEnsure) { location.replace('#user'); return; }
+      return I.visitEnsure(kind, function (w) { drawWrite(kind, w.氏名 || ''); }, viewWrite);
+    }
+    drawWrite(kind, (state.me && state.me.氏名) || '');
+  }
+  function drawWrite(kind, myName) {
     // 書きかけのメモは利用者・種別ごとにこの端末（タブを閉じるまで）に残す。登録したら消す
     var dkey = 'ippo.draft.' + cur.id + '.' + kind, draft = '';
     try { draft = sessionStorage.getItem(dkey) || ''; } catch (_) {}
@@ -532,7 +544,7 @@
       clientCard(cur.card) +
       '<form id="f" class="cl-form" novalidate><div class="cl-card cl-wcard ' + (KIND_CLASS[kind] || '') + '">' + lab('書く内容', 'INPUT') +
         '<label>記録日<input type="date" id="w-day" class="cl-input" value="' + I.today() + '" max="' + I.today() + '" required></label>' +
-        '<label>書いた人<input id="w-who" class="cl-input" value="' + esc(state.me && state.me.氏名) + '" autocomplete="off" required></label>' +
+        '<label>書いた人<input id="w-who" class="cl-input" value="' + esc(myName) + '" autocomplete="off" required' + (RO ? ' readonly aria-readonly="true"' : '') + '></label>' +
         '<div class="cl-memo-h"><label for="w-memo">記録の内容</label><button type="button" class="cl-mini" id="w-now">今の時刻を入れる</button></div>' +
         '<textarea id="w-memo" class="cl-input" rows="8" placeholder="自由に入力してください&#10;例: 20:45 食後の服薬を確認。変わりなし。" required>' + esc(draft) + '</textarea>' +
         '<p class="cl-memo-f"><span id="w-saved">' + (draft ? '書きかけを戻しました' : '') + '</span><span id="w-len">' + draft.length + '文字</span></p>' +
@@ -561,6 +573,7 @@
     document.getElementById('f').addEventListener('submit', function (e) {
       e.preventDefault();
       var data = { 利用者ID: cur.id, 種別: kind, 記録日: document.getElementById('w-day').value, 記録担当者: document.getElementById('w-who').value.trim(), メモ: document.getElementById('w-memo').value };
+      if (RO) data.利用者名 = (cur.card && cur.card.氏名) || '';
       var errs = [];
       if (sending) return; // 送信中にもう一度押されても二重に登録しない
       if (!data.記録日) errs.push('記録日を入れてください');
