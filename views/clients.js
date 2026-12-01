@@ -27,8 +27,12 @@
   // 看護記録だけ本物（gas/visit-records）のときは、見るだけでも看護記録と過去の記録は使える
   var VISIT = !!I.VISIT_LIVE;
   if (RO) STATUS = ['居住中', '入居予定', '退居'];
-  var RECORD_KINDS = ['ヒヤリハット', '往診', '介護記録', '看護記録', '施設記録', '事故報告'];
+  var RECORD_KINDS = ['申し送り', '看護記録', '介護記録', '施設記録', '往診', '訪問歯科', '鍼灸', '訪問美容', 'ヒヤリハット', '事故報告'];
   var WRITE_KINDS = ['看護記録', '介護記録', '施設記録', '往診'];
+  // 申し送り・施設記録・往診・訪問歯科・鍼灸・訪問美容は views/care.js の画面（#user-note）で書く。保存は gas/visit-records の「申し送りなど」シート
+  var NOTE_KINDS = ['申し送り', '施設記録', '往診', '訪問歯科', '鍼灸', '訪問美容'];
+  // 利用者の記録一覧で、いつも出す種類のタブ（記録が0件でも出す。押すとその種類を書くボタンも出る）
+  var TAB_KINDS = ['申し送り', '看護記録', '介護記録', '施設記録', '往診', '訪問歯科', '鍼灸', '訪問美容'];
 
   // ---------- 画面をまたいで持つもの ----------
   var cur = load() || { q: { 施設: [], 氏名: '', ステータス: [] }, rq: { 施設: [], 種別: [], 開始日: '', 終了日: '', 単日: '' }, id: null, card: null, kind: '看護記録', edit: null };
@@ -70,6 +74,7 @@
   var EN = {
     利用者管理: 'CLIENTS', 利用者検索結果: 'SEARCH RESULTS', 利用者操作: 'CLIENT MENU', 情報閲覧: 'OVERVIEW',
     看護記録: 'NURSING RECORD', 介護記録: 'CARE RECORD', 施設記録: 'FACILITY RECORD', 往診: 'HOME VISIT',
+    申し送り: 'HANDOVER', 訪問歯科: 'DENTAL', 鍼灸: 'ACUPUNCTURE', 訪問美容: 'BEAUTY', 申し送り一覧: 'HANDOVERS',
     記録一覧: 'RECORDS', 報告書の下書き: 'REPORT DRAFT', 記録検索結果: 'RECORD SEARCH', 利用者の新規登録: 'NEW CLIENT', 利用者データ修正: 'EDIT DATA', 登録内容を直す: 'EDIT DATA', 写真登録: 'PHOTO'
   };
   // ページの外枠: 英字の小見出し・見出し・説明・右上の「戻る」
@@ -91,7 +96,8 @@
   var ST_CLASS = { 居住中: 'live', 入居予定: 'plan', 入院中: 'hosp', 退居: 'out', 登録なし: 'none' };
   function stPill(s) { return s ? '<span class="cl-st ' + (ST_CLASS[s] || 'out') + '">' + esc(s) + '</span>' : ''; }
   // 記録の種別ごとの色（記録カードの左の帯と札に使う）
-  var KIND_CLASS = { 看護記録: 'k-ns', 介護記録: 'k-cr', 施設記録: 'k-fc', 往診: 'k-dr', ヒヤリハット: 'k-hh', 事故報告: 'k-ac' };
+  var KIND_CLASS = { 看護記録: 'k-ns', 介護記録: 'k-cr', 施設記録: 'k-fc', 往診: 'k-dr', ヒヤリハット: 'k-hh', 事故報告: 'k-ac',
+    申し送り: 'k-ho', 訪問歯科: 'k-dt', 鍼灸: 'k-ap', 訪問美容: 'k-bt' };
   function chips(name, list, selected, multi, label) {
     return '<div class="cl-chips" role="group"' + (label ? ' aria-label="' + esc(label) + '"' : '') + ' data-chips="' + name + '"' + (multi ? ' data-multi="1"' : '') + '>' + list.map(function (v) {
       var on = selected.indexOf(v) >= 0;
@@ -281,7 +287,9 @@
       sec('いまの状態', chips('st', STATUS, cur.q.ステータス, true, 'いまの状態'), '選ばなければ、すべての状態の方が出ます。', 'STATUS') +
       sec('施設', chips('fac', facilities(), cur.q.施設, true, '施設'), '', 'FACILITY') +
       '<button type="button" class="cl-go" id="cl-search"><svg class="cl-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>利用者を探す</button>' +
-      (RO ? '<p class="cl-note">' + (VISIT ? 'いまは利用者の情報を見ることと、看護記録・介護記録を書くことができます。ほかの記録は、まだ使えません。' : 'いまは利用者の情報を見ることができます。記録を書く・探すのは、まだ使えません。') + '</p><div id="cl-live-new"></div>' : '<hr class="cl-hr">' +
+      (canNote() ? '<hr class="cl-hr">' + lab('申し送り一覧', 'HANDOVERS', true, 'h2') + '<p class="cl-desc cl-out">施設を押すと、その施設の全員の申し送りを新しい順に見られます。</p>' +
+        '<div class="cl-ops cl-facs">' + facilities().map(facCard).join('') + '</div>' : '') +
+      (RO ? '<p class="cl-note">' + (VISIT ? 'いまは利用者の情報を見ることと、記録（申し送り・看護・介護・施設・往診・訪問歯科・鍼灸・訪問美容）を書くことができます。' : 'いまは利用者の情報を見ることができます。記録を書く・探すのは、まだ使えません。') + '</p><div id="cl-live-new"></div>' : '<hr class="cl-hr">' +
       lab('記録を探す', 'FIND RECORDS', true, 'h2') + '<p class="cl-desc cl-out">全員の記録の中から、種類や日付で探します（人を決めずに探すとき）。</p>' +
       sec('記録の種類', chips('rkind', RECORD_KINDS, cur.rq.種別, true, '記録の種類'), '選ばなければ、すべての種類が出ます。', 'TYPE') +
       sec('日付', dateRange(cur.rq), '1日だけ見るときは「この日だけ」に入れてください（開始日・終了日より優先）。', 'DATE') +
@@ -294,6 +302,8 @@
       I.backHtml('#menu', 'メニュー一覧に戻る');
     trackClicks(function (e) {
       onChipTap(e);
+      var hf = e.target.closest('[data-hfac]');
+      if (hf) { cur.hfac = hf.dataset.hfac; save(); }
       if (e.target.closest('#cl-new')) { cur.edit = { 種類: '新規' }; save(); location.hash = '#user-edit'; }
       if (e.target.closest('#cl-search')) {
         cur.q = { 施設: readChips(app, 'fac'), 氏名: document.getElementById('cl-name').value.trim(), ステータス: readChips(app, 'st') };
@@ -344,6 +354,8 @@
       '<div class="cl-outrow">' + lab('検索結果', 'RESULTS', true, 'h2') + '<span id="cl-n"></span></div><p class="cl-desc cl-out">記録を書く・情報を見るときは、その方のカードを押してください。</p>' +
       '<div id="cl-list" class="cl-list">' + skel('利用者を読み込み中...', 3) + '</div>');
     trackClicks(function (e) {
+      var f = e.target.closest('[data-hfac]');
+      if (f) { cur.hfac = f.dataset.hfac; save(); return; }
       var b = e.target.closest('[data-client]');
       if (!b) return;
       cur.id = b.dataset.client; cur.card = (cur.list || []).filter(function (c) { return c.利用者ID === cur.id; })[0]; save();
@@ -355,13 +367,61 @@
       api('searchClients', cur.q).then(keep(function (r) {
         var el = document.getElementById('cl-list'); if (!el) return;
         cur.list = r.一覧; save();
-        el.innerHTML = r.一覧.length ? r.一覧.map(function (c) { return clientCard(c, true); }).join('') :
+        el.innerHTML = r.一覧.length ? facLinks(r.一覧) + r.一覧.map(function (c) { return clientCard(c, true); }).join('') :
           emptyHtml('条件に合う方はいません', '名前の一部だけにするか、状態の選択を外して、もう一度探してください。', '<a class="cl-clear" href="#users">条件を変える</a>');
         document.getElementById('cl-n').innerHTML = '<span class="cl-count">' + r.一覧.length + '名</span>';
         fillPhotos();
+        if (r.一覧.length) latestHandovers();
       })).catch(keep(function (e) { showFail(document.getElementById('cl-list'), e, run); }));
     }
     run();
+  }
+
+  // 施設の名前を押すと、その施設の全員の申し送り一覧（views/care.js の #handover）へ
+  function canNote() { return !RO || VISIT; }
+  function facCard(f) {
+    return '<a class="cl-op cl-fac k-ho" href="#handover" data-hfac="' + esc(f) + '"><small aria-hidden="true">HANDOVERS</small><b>' + esc(f) + '</b><span>全員の申し送りを新しい順に見る</span><i class="cl-op-go" aria-hidden="true"></i></a>';
+  }
+  function facLinks(list) {
+    if (!canNote()) return '';
+    var facs = [];
+    list.forEach(function (c) { if (c.施設名 && facs.indexOf(c.施設名) < 0) facs.push(c.施設名); });
+    return facs.length ? '<div class="cl-ops cl-facs">' + facs.map(facCard).join('') + '</div>' : '';
+  }
+  // 利用者一覧のカードに、その方のいちばん新しい申し送り（30日以内）を1行ずつ出す（全員の申し送りを1回だけ読む）
+  function latestHandovers() {
+    if (!canNote()) return;
+    var since = new Date(); since.setDate(since.getDate() - 30);
+    var from = since.getFullYear() + '-' + ('0' + (since.getMonth() + 1)).slice(-2) + '-' + ('0' + since.getDate()).slice(-2);
+    api('searchRecords', { 種別: ['申し送り'], 開始日: from }).then(keep(function (r) {
+      var seen = {};
+      (r.一覧 || []).forEach(function (h) {
+        if (seen[h.利用者ID]) return;
+        seen[h.利用者ID] = 1;
+        var btn = Array.prototype.filter.call(document.querySelectorAll('[data-client]'), function (b) { return b.dataset.client === String(h.利用者ID); })[0];
+        var box = btn && btn.querySelector('.cl-cc-text');
+        if (!box) return;
+        var t = String(h.メモ || '').replace(/\s+/g, ' ');
+        box.insertAdjacentHTML('beforeend', '<p class="cl-cc-ho' + (h.大事 ? ' imp' : '') + '"><span>' + (h.大事 ? '大事 ' : '') + '申し送り ' + dayText(h.記録日) + '</span>' + esc(t.length > 40 ? t.slice(0, 40) + '…' : t) + '</p>');
+      });
+    })).catch(function () {}); // 申し送りが読めなくても、一覧はそのまま使える
+  }
+  // 記録を書くタイル。看護記録は #user-visit、介護記録は #user-write、申し送りなどは #user-note（views/care.js）
+  var WRITE_NOTE = { 看護記録: 'バイタル・観察・ケア・写真', 介護記録: '食事・入浴・排せつなど', 申し送り: '次の人に伝えること', 施設記録: '居室・設備のこと',
+    往診: '医師の診察のこと', 訪問歯科: '口の中・歯科のこと', 鍼灸: '施術のこと', 訪問美容: 'カットなど' };
+  function writeHref(k) { return k === '看護記録' ? '#user-visit' : NOTE_KINDS.indexOf(k) >= 0 ? '#user-note' : '#user-write'; }
+  function writeData(k) { return k === '看護記録' ? '' : NOTE_KINDS.indexOf(k) >= 0 ? ' data-note="' + esc(k) + '"' : ' data-kind="' + esc(k) + '"'; }
+  function writeTiles() {
+    var kinds = ['申し送り', '看護記録', '介護記録'].concat(NOTE_KINDS.slice(1));
+    if (RO && !VISIT) return '';
+    return '<div class="cl-wgrid">' + kinds.map(function (k) {
+      return '<a class="cl-wt ' + (k === '看護記録' ? 'k-vn' : KIND_CLASS[k] || '') + '" href="' + writeHref(k) + '"' + writeData(k) + '>' + '<span class="cl-wt-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></span>' +
+        '<b>' + esc(k) + '</b><span>' + esc(WRITE_NOTE[k] || '') + '</span></a>';
+    }).join('') + '</div>';
+  }
+  function onWriteTap(e) {
+    var k = e.target.closest('[data-kind]'); if (k) { cur.kind = k.dataset.kind; save(); }
+    var n = e.target.closest('[data-note]'); if (n) { cur.note = n.dataset.note; save(); }
   }
 
   // ---------- 利用者操作 ----------
@@ -371,25 +431,21 @@
     // 夜勤で片手でも押しやすいよう、記録を書く4つは大きめの2列のボタンにして、スクロールせずに届く位置に置く
     var views = [
       ['OVERVIEW', '情報閲覧', '住所・保険・緊急連絡先などを見る', '#user-info'],
-      ['RECORDS', '過去の記録', 'これまでの記録を新しい順に見る', '#user-records'],
+      ['RECORDS', '過去の記録', '申し送り・看護・介護・往診などの記録を、種類ごとに見る', '#user-records'],
       ['REPORT', '報告書の下書き', 'その月の看護記録から、報告書の病状の経過を作る', '#user-report']
     ];
-    var WRITE_NOTE = { 看護記録: 'バイタル・処置など', 介護記録: '食事・入浴・排せつなど', 施設記録: '居室・設備のこと', 往診: '医師の診察のこと' };
     if (RO) {
       app.innerHTML = shell('利用者操作', VISIT ? '記録を書くか、情報を見るかを選んでください。' : 'いまは情報を見るだけです。記録を書くのは、まだ使えません。', '#users-result',
         clientCard(cur.card) +
-        (VISIT ? lab('記録を書く', 'WRITE', true, 'h2') + '<div class="cl-wgrid"><a class="cl-wt k-vn" href="#user-visit"><span class="cl-wt-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></span>' +
-          '<b>看護記録</b><span>バイタル・観察・ケア・写真</span></a>' +
-          '<a class="cl-wt k-cr" href="#user-write" data-kind="介護記録"><span class="cl-wt-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></span>' +
-          '<b>介護記録</b><span>食事・入浴・排せつなど</span></a></div>' : '') +
+        (VISIT ? lab('記録を書く', 'WRITE', true, 'h2') + writeTiles() : '') +
         lab('見る', 'VIEW', true, 'h2') +
         '<div class="cl-ops"><a class="cl-op k-view" href="#user-info"><small aria-hidden="true">OVERVIEW</small><b>情報閲覧</b><span>部屋番号・介護度・入居日などを見る</span>' +
         '<i class="cl-op-go" aria-hidden="true"></i></a>' +
-        (VISIT ? '<a class="cl-op k-view" href="#user-records"><small aria-hidden="true">RECORDS</small><b>過去の記録</b><span>これまでの看護記録・介護記録を新しい順に見る</span><i class="cl-op-go" aria-hidden="true"></i></a>' +
+        (VISIT ? '<a class="cl-op k-view" href="#user-records"><small aria-hidden="true">RECORDS</small><b>過去の記録</b><span>申し送り・看護・介護・往診などの記録を、種類ごとに見る</span><i class="cl-op-go" aria-hidden="true"></i></a>' +
           '<a class="cl-op k-view" href="#user-report"><small aria-hidden="true">REPORT</small><b>報告書の下書き</b><span>その月の看護記録から、報告書の病状の経過を作る</span><i class="cl-op-go" aria-hidden="true"></i></a>' : '') +
         '</div><div id="cl-live-edit"></div>');
       fillPhotos();
-      trackClicks(function (e) { var k = e.target.closest('[data-kind]'); if (k) { cur.kind = k.dataset.kind; save(); } });
+      trackClicks(onWriteTap);
       // 本物では「登録をやめる（削除）」は無い（行は消さない。退去日・逝去日を入れる申請にする）ので、そのまま「内容を直す」へ
       ifCanRequest(function () {
         var box = document.getElementById('cl-live-edit'); if (!box) return;
@@ -402,14 +458,7 @@
     app.innerHTML = shell('利用者操作', 'この方について、記録を書くか、情報を見るかを選んでください。', '#users-result',
       clientCard(cur.card) +
       lab('記録を書く', 'WRITE', true, 'h2') +
-      '<div class="cl-wgrid">' + WRITE_KINDS.map(function (k) {
-        // 看護記録はカイポケの看護記録書Ⅱと同じ項目の画面（views/visit.js の #user-visit）へ
-        if (k === '看護記録') return '<a class="cl-wt k-vn" href="#user-visit"><span class="cl-wt-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></span>' +
-          '<b>看護記録</b><span>バイタル・観察・ケア・写真</span></a>';
-        return '<a class="cl-wt ' + KIND_CLASS[k] + '" href="#user-write" data-kind="' + esc(k) + '"><span class="cl-wt-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></span>' +
-          '<b>' + esc(k) + '</b><span>' + esc(WRITE_NOTE[k]) + '</span></a>';
-      }).join('') +
-      '</div>' +
+      writeTiles() +
       lab('見る', 'VIEW', true, 'h2') +
       '<div class="cl-ops">' + views.map(function (o) {
         return '<a class="cl-op k-view" href="' + o[3] + '"><small aria-hidden="true">' + o[0] + '</small><b>' + esc(o[1]) + '</b><span>' + esc(o[2]) + '</span>' +
@@ -604,7 +653,7 @@
   function viewRecords() {
     if (!needClient()) return;
     if (recQFor !== cur.id) { recQ = emptyRecQ(); recQFor = cur.id; recKind = ''; } // 絞り込みは利用者ごと
-    app.innerHTML = shell('記録一覧', 'この方の記録を新しい順に出しています。種類のボタンで、看護記録だけ・介護記録だけにもできます。', '#user',
+    app.innerHTML = shell('記録一覧', 'この方の記録を新しい順に出しています。上のタブで、申し送りだけ・看護記録だけなどにできます。', '#user',
       clientCard(cur.card) +
       '<details class="cl-card cl-fold"' + (recQ.開始日 || recQ.終了日 || recQ.単日 || recQ.文字 ? ' open' : '') + '><summary class="cl-label">日付・言葉で絞り込む<small aria-hidden="true">FILTER</small></summary>' +
         '<div class="cl-foldin">' + dateRange(recQ) +
@@ -630,6 +679,7 @@
       }
       var kb = e.target.closest('[data-rkind]');
       if (kb) { recKind = kb.dataset.rkind; drawRecs(); }
+      onWriteTap(e);
       var d = e.target.closest('[data-del]');
       if (d) delRecord(d);
     });
@@ -656,19 +706,22 @@
     var el = document.getElementById('cl-recs'), kb = document.getElementById('cl-kinds'); if (!el) return;
     var filtered = recQ.開始日 || recQ.終了日 || recQ.単日 || recQ.文字, cnt = {};
     recAll.forEach(function (r) { cnt[r.種別] = (cnt[r.種別] || 0) + 1; });
-    var kinds = RECORD_KINDS.filter(function (k) { return cnt[k]; });
+    // タブは決まった種類をいつも出す（0件でも押せて、その種類を書くボタンが出る）。ほかの種類の記録があれば後ろに足す
+    var kinds = TAB_KINDS.slice();
     Object.keys(cnt).forEach(function (k) { if (kinds.indexOf(k) < 0) kinds.push(k); });
-    if (recKind && !cnt[recKind]) recKind = '';
-    kb.innerHTML = kinds.length > 1 ? '<div class="cl-chips cl-kchips" role="group" aria-label="記録の種類で絞る">' + [''].concat(kinds).map(function (k) {
+    if (recKind && kinds.indexOf(recKind) < 0) recKind = '';
+    kb.innerHTML = '<div class="cl-chips cl-kchips cl-tabs" role="group" aria-label="記録の種類で絞る">' + [''].concat(kinds).map(function (k) {
       var on = k === recKind;
       return '<button type="button" class="cl-chip' + (on ? ' on' : '') + (k ? ' ' + (KIND_CLASS[k] || '') : '') + '" aria-pressed="' + on + '" data-rkind="' + esc(k) + '">' +
-        esc(k || 'すべて') + '<small>' + (k ? cnt[k] : recAll.length) + '</small></button>';
-    }).join('') + '</div>' : '';
+        esc(k || 'すべて') + '<small>' + (k ? cnt[k] || 0 : recAll.length) + '</small></button>';
+    }).join('') + '</div>' +
+      // 選んだ種類を、ここからすぐ書ける（看護記録は看護記録の画面、介護記録は介護記録の画面、ほかは申し送りなどの画面）
+      (recKind && TAB_KINDS.indexOf(recKind) >= 0 && canNote() ? '<a class="cl-go cl-tabwrite ' + (KIND_CLASS[recKind] || '') + '" href="' + writeHref(recKind) + '"' + writeData(recKind) + '>＋ この方の' + esc(recKind) + 'を書く</a>' : '');
     var list = recAll.filter(function (r) { return !recKind || r.種別 === recKind; });
     document.getElementById('cl-n').innerHTML = '<span class="cl-count">' + list.length + '件</span>';
     el.innerHTML = list.length ? (state.me && state.me.役割 === '管理者' ? '' : '<p class="cl-note">削除ボタンが出るのは、自分が書いた記録だけです。</p>') + recList(list, false)
       : filtered ? emptyHtml('条件に合う記録はありません', '日付を広げるか、言葉を短くして、もう一度絞り込んでください。', '<button type="button" class="cl-clear cl-reset">条件を消して全部出す</button>')
-        : emptyHtml('まだ記録はありません', '下の「この方の記録を書く」から書けます。');
+        : emptyHtml(recKind ? 'まだ' + recKind + 'はありません' : 'まだ記録はありません', recKind && TAB_KINDS.indexOf(recKind) >= 0 && canNote() ? '上の「この方の' + recKind + 'を書く」から書けます。' : '下の「この方の記録を書く」から書けます。');
   }
   // 記録日を「11月28日(土)」にし、今日・昨日は札を付ける（年は月の見出しにあるので省く）。形が違う値はそのまま出す
   function dayText(d) {
@@ -681,7 +734,7 @@
   }
   function recCard(r, withName) {
     var mine = state.me && (r.記録者職員ID === state.me.職員ID || state.me.役割 === '管理者');
-    return '<article class="cl-rec ' + (KIND_CLASS[r.種別] || '') + '" data-rec="' + esc(r.記録ID) + '"><div class="cl-rec-h"><b>' + esc(r.種別) + '</b><span>' + dayText(r.記録日) + '</span></div>' +
+    return '<article class="cl-rec ' + (KIND_CLASS[r.種別] || '') + '" data-rec="' + esc(r.記録ID) + '"><div class="cl-rec-h"><b>' + esc(r.種別) + (r.大事 ? '<em class="cl-imp">大事</em>' : '') + '</b><span>' + dayText(r.記録日) + '</span></div>' +
       (withName ? '<p class="cl-rec-who cl-rec-name">利用者: <b>' + esc(r.利用者氏名 || '') + '</b></p>' : '') +
       '<p class="cl-rec-who">書いた人: ' + esc(r.記録担当者) + '</p><p class="cl-rec-body">' + esc(r.メモ) + '</p>' +
       (mine && !withName ? '<div class="cl-rec-ops"><button type="button" class="cl-del" data-del="' + esc(r.記録ID) + '">削除</button></div>' : '') + '</article>';
@@ -905,7 +958,10 @@
   I.clientsKit = {
     cur: function () { return cur; }, needClient: needClient, clientCard: clientCard, shell: shell, lab: lab,
     chips: chips, readChips: readChips, onChipTap: onChipTap, fillPhotos: fillPhotos, overlay: overlay, failHtml: failHtml,
-    sendIdFor: sendIdFor, forgetSend: function () { lastSend = null; }, trackClicks: trackClicks, RO: RO, VISIT: VISIT
+    sendIdFor: sendIdFor, forgetSend: function () { lastSend = null; }, trackClicks: trackClicks, RO: RO, VISIT: VISIT,
+    // views/care.js（申し送りなどの記録・申し送り一覧）が使う
+    save: save, keep: keep, skel: skel, showFail: showFail, emptyHtml: emptyHtml, recList: recList, dayText: dayText, dateRange: dateRange,
+    readRange: readRange, rangeError: rangeError, KIND_CLASS: KIND_CLASS, NOTE_KINDS: NOTE_KINDS, facilities: facilities, EN: EN
   };
 
   I.views.users = viewTop;

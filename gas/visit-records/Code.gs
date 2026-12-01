@@ -12,6 +12,7 @@
  *              氏名は本人がアプリで入れる（申請）。管理者は本人か確かめて「使える」に ○ を付けるだけ
  *    看護記録  1訪問1行。列は下の COLS。最後の「カイポケ反映」は RPA が入れたら印を付ける欄
  *    介護記録  よかれの介護記録（カイポケの経過記録と同じ: 年月日・記録者・内容）。1回の登録で1行
+ *    申し送りなど  申し送り・施設記録・往診・訪問歯科・鍼灸・訪問美容。1件1行。列は下の NOTE_COLS
  *
  *  スクリプト プロパティ（どれも無くてよい）:
  *    LINE_CHANNEL_ID  LINE ログインチャネルのID。無ければ LIFF ID のハイフンの前の数字（下の DEFAULT_CHANNEL）
@@ -23,8 +24,9 @@
  *    uploadVisitPhoto { ファイル: 'data:image/jpeg;base64,…', 利用者ID } → { 添付ファイルID }
  *    addVisitRecord   README「看護記録の形」 → { 記録ID }
  *    addRecord        { 利用者ID, 利用者名, 種別: '介護記録', 記録日, メモ, 送信ID } → { 記録ID }（記録者は職員シートの名前）
- *    clientRecords    { 利用者ID, 開始日?, 終了日?, 単日?, 文字? } → { 一覧 }（過去の記録）
- *    searchRecords    { 種別?, 開始日?, 終了日?, 単日? } → { 一覧 }（記録検索）
+ *    addNoteRecord    README「申し送りなどの形」（申し送り・施設記録・往診・訪問歯科・鍼灸・訪問美容） → { 記録ID }
+ *    clientRecords    { 利用者ID, 開始日?, 終了日?, 単日?, 文字? } → { 一覧 }（過去の記録。看護・介護・申し送りなど全部）
+ *    searchRecords    { 種別?, 開始日?, 終了日?, 単日? } → { 一覧 }（記録検索。種別 ['申し送り'] で全員の申し送り一覧）
  *    visitMonth       { 利用者ID, 年月: 'YYYY-MM' } → { 一覧: [訪問日・時間・職員・バイタル・観察記録] }（報告書の下書き）
  */
 var DEFAULT_CHANNEL = '2012837301'; // config.js の LIFF_ID のハイフンの前（画面から見えてよい値）
@@ -32,6 +34,9 @@ var P = PropertiesService.getScriptProperties();
 var TZ = 'Asia/Tokyo';
 var STAFF_SHEET = '職員', REC_SHEET = '看護記録', CARE_SHEET = '介護記録';
 var CARE_HEAD = ['記録ID', '登録日時', '記録者', '利用者ID', '利用者名', '記録日', '内容', '送信ID', 'LINE ID', 'カイポケ反映'];
+var NOTE_SHEET = '申し送りなど';
+var NOTE_KINDS = ['申し送り', '施設記録', '往診', '訪問歯科', '鍼灸', '訪問美容'];
+var NOTE_COLS = ['記録ID', '登録日時', '職員名', '利用者ID', '利用者名', '種別', '記録日', '時刻', '相手', '内容', '大事', '写真', '送信ID', 'LINE ID'];
 var STAFF_HEAD = ['氏名', 'LINE ID', '使える', '最初に開いた日時', 'LINEの名前'];
 var PSY = ['生活リズムの確立', '家事能力、社会技能等の獲得', '対人関係の改善（家族含む）', '社会資源活用の支援',
   '薬物療法継続への援助', '身体合併症の発症・悪化の防止', 'その他'];
@@ -82,6 +87,7 @@ function doPost(e) {
       case 'uploadVisitPhoto': return ok_(uploadPhoto_(data));
       case 'addVisitRecord': return ok_(addRecord_(data, me));
       case 'addRecord': return ok_(addCare_(data, me));
+      case 'addNoteRecord': return ok_(addNote_(data, me));
       case 'clientRecords': return ok_({ 一覧: records_(data, String(data.利用者ID || '')) });
       case 'searchRecords': return ok_({ 一覧: records_(data, null) });
       case 'visitMonth': return ok_({ 一覧: month_(data) });
@@ -103,6 +109,7 @@ function setup() {
   var rec = sheet_(ss, REC_SHEET, COLS.map(function (c) { return c[0]; }));
   rec.setFrozenColumns(5);
   sheet_(ss, CARE_SHEET, CARE_HEAD);
+  sheet_(ss, NOTE_SHEET, NOTE_COLS).setFrozenColumns(6);
   folder_();
   console.log('準備ができました。次は「デプロイ → 新しいデプロイ → ウェブアプリ」です');
 }
@@ -243,11 +250,72 @@ function addCare_(d, me) {
   } finally { lock.releaseLock(); }
 }
 
+// ---------- 申し送りなど（申し送り・施設記録・往診・訪問歯科・鍼灸・訪問美容） ----------
+// 1件1行で「申し送りなど」シートに足す。看護記録と同じく ○ の職員だけ。書いた人は職員シートの名前（画面からは送らない）
+function addNote_(d, me) {
+  var errs = [], today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
+  if (NOTE_KINDS.indexOf(d.種別) < 0) errs.push('記録の種類を選んでください');
+  if (!String(d.利用者ID || '').trim()) errs.push('利用者を選び直してください');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d.記録日 || '')) errs.push('日付を入れてください');
+  else if (d.記録日 > today) errs.push('日付は今日までにしてください');
+  if (d.時刻 && !/^\d{2}:\d{2}$/.test(d.時刻)) errs.push('時刻を入れ直してください');
+  var body = String(d.内容 || '').trim();
+  if (!body) errs.push('内容を書いてください');
+  if (body.length > 2000) errs.push('内容は2000文字までにしてください');
+  if (String(d.相手 || '').length > 50) errs.push('名前は50文字までにしてください');
+  var photos = (d.写真 || []).map(String);
+  if (photos.length > 4 || photos.some(function (id) { return !/^[\w-]{10,}$/.test(id); })) errs.push('写真を選び直してください');
+  if (errs.length) { var x = fail_(400, '入力を確認してください'); x.details = errs; throw x; }
+
+  var sh = sheet_(SpreadsheetApp.getActive(), NOTE_SHEET, NOTE_COLS);
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var sid = String(d.送信ID || '');
+    if (sid) {
+      var hit = sh.getRange(1, colOf_(sh, '送信ID'), sh.getLastRow(), 1).createTextFinder(sid).matchEntireCell(true).findNext();
+      if (hit) return { 記録ID: String(sh.getRange(hit.getRow(), 1).getValue()) };
+    }
+    var id = 'NOTE-' + Utilities.formatDate(new Date(), TZ, 'yyyyMMdd-HHmmss') + '-' + Math.floor(Math.random() * 900 + 100);
+    var val = {
+      '記録ID': id, '登録日時': now_(), '職員名': me.氏名, '利用者ID': String(d.利用者ID), '利用者名': d.利用者名 || '', '種別': d.種別,
+      '記録日': d.記録日, '時刻': d.時刻 ? "'" + d.時刻 : '', '相手': d.相手 || '', '内容': body, '大事': d.種別 === '申し送り' ? mark_(d.大事) : '',
+      '写真': photos.map(function (p) { return 'https://drive.google.com/file/d/' + p + '/view'; }).join('\n'), '送信ID': sid, 'LINE ID': me.sub
+    };
+    var head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
+    sh.appendRow(head.map(function (h) { return h === '時刻' ? val[h] : (val.hasOwnProperty(h) ? safe_(val[h]) : ''); }));
+    return { 記録ID: id };
+  } finally { lock.releaseLock(); }
+}
+function noteRecords_(q, clientId) {
+  var sh = SpreadsheetApp.getActive().getSheetByName(NOTE_SHEET);
+  if (!sh || sh.getLastRow() < 2) return [];
+  var kinds = q.種別 && q.種別.length ? q.種別 : null;
+  var rg = sh.getDataRange(), v = rg.getValues(), shown = rg.getDisplayValues(), head = v[0].map(String);
+  function at(r, h) { var i = head.indexOf(h); return i < 0 ? '' : v[r][i]; }
+  var from = q.単日 || q.開始日 || '', to = q.単日 || q.終了日 || '', word = String(q.文字 || '').trim(), out = [];
+  for (var r = 1; r < v.length; r++) {
+    var kind = String(at(r, '種別')), day = dayStr_(at(r, '記録日'));
+    if (kinds && kinds.indexOf(kind) < 0) continue;
+    if (clientId !== null && String(at(r, '利用者ID')) !== clientId) continue;
+    if (from && day < from) continue;
+    if (to && day > to) continue;
+    var ti = head.indexOf('時刻'), time = ti < 0 ? '' : String(shown[r][ti] || '').slice(0, 5);
+    var who = String(at(r, '職員名') || ''), other = String(at(r, '相手') || ''), body = String(at(r, '内容') || '');
+    var memo = [time, other].filter(Boolean).join('　') + (time || other ? '\n' : '') + body;
+    if (word && (memo + ' ' + who).indexOf(word) < 0) continue;
+    out.push({ 記録ID: String(at(r, '記録ID')), 利用者ID: String(at(r, '利用者ID')), 利用者氏名: String(at(r, '利用者名')), 施設名: '',
+      種別: kind, 記録日: day, 時刻: time, 記録担当者: who, 記録者職員ID: '', メモ: memo, 大事: String(at(r, '大事')) === '○',
+      更新日時: timeStr_(at(r, '登録日時')) });
+  }
+  return out;
+}
+
 // ---------- 過去の記録・記録検索 ----------
 function records_(q, clientId) {
   var kinds = q.種別 && q.種別.length ? q.種別 : null;
   var out = (!kinds || kinds.indexOf('看護記録') >= 0 ? visitRecords_(q, clientId) : [])
-    .concat(!kinds || kinds.indexOf('介護記録') >= 0 ? careRecords_(q, clientId) : []);
+    .concat(!kinds || kinds.indexOf('介護記録') >= 0 ? careRecords_(q, clientId) : [])
+    .concat(!kinds || NOTE_KINDS.some(function (k) { return kinds.indexOf(k) >= 0; }) ? noteRecords_(q, clientId) : []);
   return out.sort(function (a, b) { return (b.記録日 + b.更新日時).localeCompare(a.記録日 + a.更新日時); }).slice(0, 300);
 }
 function careRecords_(q, clientId) {

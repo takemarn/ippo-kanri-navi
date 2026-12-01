@@ -579,3 +579,26 @@ h2.cl-label { font-size: 15px; color: #2f2a7a; }
 .sf-check { width: 100%; justify-content: flex-start; min-height: 40px; }
 a.cl-clear { text-decoration: none; gap: 8px; }
 a.cl-clear .badge { flex: none; }
+
+/* 申し送り・訪問歯科・鍼灸・訪問美容の色（views/care.js）。--kc は帯、--kt は白地の文字（4.5:1 以上） */
+.k-ho { --kc: #e0522f; --kt: #b23a1c; }
+.k-dt { --kc: #1d9a8a; --kt: #137467; }
+.k-ap { --kc: #7a8a1f; --kt: #5b6812; }
+.k-bt { --kc: #c2458f; --kt: #a1306f; }
+/* 申し送りの「大事」の札 */
+.cl-imp { font-style: normal; font-size: 11px; font-weight: 800; color: #fff; background: #d23a4a; border-radius: 999px; padding: 1px 8px; margin-left: 8px; vertical-align: 1px; }
+/* 利用者一覧のカードに出す、いちばん新しい申し送り */
+.cl-cc-ho { margin-top: 4px; padding: 4px 8px; border-radius: 8px; background: #fff4ef; color: #3a2a24; font-size: 12px; line-height: 1.5; word-break: break-all; }
+.cl-cc-ho span { display: block; font-size: 11px; font-weight: 800; color: #b23a1c; }
+.cl-cc-ho.imp { background: #fdecee; }
+.cl-cc-ho.imp span { color: #b52a3a; }
+/* 施設の申し送り一覧へのカード */
+.cl-facs { margin: 0 0 14px; }
+/* 記録一覧の種類のタブ: 横に流して1行に（指でずらす） */
+.cl-tabs { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 4px; scrollbar-width: none; }
+.cl-tabs::-webkit-scrollbar { display: none; }
+.cl-tabs .cl-chip { flex: 0 0 auto; }
+.cl-tabwrite { display: flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; margin: 8px 0 12px; background: var(--kc, #6d62e0); }
+/* 申し送り一覧で、押すとその方の記録へ行くカード */
+.cl-rec-link { cursor: pointer; }
+.cl-rec-link .cl-rec-name b { text-decoration: underline; text-underline-offset: 3px; }
