@@ -299,6 +299,7 @@
       }
     });
     onEnter(document.getElementById('cl-name'), function () { document.getElementById('cl-search').click(); });
+    if (RO && I.liveStaffLink) I.liveStaffLink(app.querySelector('.cl-shell')); // 許可できる人に「職員の許可」の入口（views/staff.js）
   }
   function dateRange(q) {
     return '<div class="cl-dates"><label>開始日<input type="date" id="cl-from" class="cl-input" value="' + esc(q.開始日 || '') + '"></label>' +

@@ -122,12 +122,14 @@
 
   function viewMenu() {
     app.innerHTML = hero() +
+      '<div id="hm-live"></div>' +
       '<div id="hm-todo">' + todoBox('<div class="loading" role="status">読み込み中...</div>') + '</div>' +
       '<h2 class="hm-sec">メニュー<small aria-hidden="true">MENU</small></h2>' + tiles() +
       '<p class="hm-note">LINE のトーク画面の下にあるメニューと同じ並びです。</p>' +
       quick() +
       '<footer class="hm-foot"><img src="img/logo.png" alt="" width="20" height="20" onerror="this.remove()">株式会社IPPO</footer>';
     loadTodo();
+    if (I.liveHome) I.liveHome(document.getElementById('hm-live')); // 利用者一覧が本物のとき: 許可待ちのお知らせ（views/staff.js）
   }
 
   // ---------- 各メニュー画面の見出し（core.js の subMenu から呼ばれる） ----------

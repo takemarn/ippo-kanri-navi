@@ -7,7 +7,8 @@
   // 利用者一覧だけ本物: 見本モードのまま、利用者の action だけ見るだけの GAS（CLIENTS_API_URL）に送る。LINE のログインはする
   var LIVE = DEMO && !!(CFG.LIFF_ID && CFG.CLIENTS_API_URL);
   var LIVE_ACTIONS = ['searchClients', 'clientInfo', 'clientPhoto', 'clientRecords', 'searchRecords',
-    'addRecord', 'deleteRecord', 'requestClientChange', 'uploadClientPhoto'];
+    'addRecord', 'deleteRecord', 'requestClientChange', 'uploadClientPhoto',
+    'whoami', 'staffList', 'staffApprove', 'staffReject', 'staffUpdate', 'staffRemove'];
   var state = { idToken: null, me: null, options: null };
   var app = document.getElementById('app');
 
