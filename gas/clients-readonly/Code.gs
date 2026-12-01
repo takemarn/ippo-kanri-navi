@@ -76,9 +76,14 @@ function auth_(idToken) {
 function readClients_() {
   var id = P.getProperty('SHEET_ID');
   if (!id) throw fail_(500, '管理シートの設定がまだです（SHEET_ID）');
-  var sh = SpreadsheetApp.openById(id).getSheetByName(P.getProperty('SHEET_NAME') || '利用者');
-  if (!sh) throw fail_(500, '管理シートに利用者のシートが見つかりません');
-  var v = sh.getDataRange().getValues();
+  // SpreadsheetApp は書き込みもできる権限を求めるので使わない。Sheets API の「値を読む」だけを使う（見るだけの権限で動く）
+  var tab = P.getProperty('SHEET_NAME') || '利用者', v;
+  try {
+    v = Sheets.Spreadsheets.Values.get(id, "'" + tab.replace(/'/g, "''") + "'").values || [];
+  } catch (e) {
+    console.error('管理シートを読めませんでした: ' + e.message);
+    throw fail_(500, '管理シートに利用者のシートが見つかりません');
+  }
   // 見出しの行: 上から5行の中で「利用者名」がある行
   var hr = -1;
   for (var i = 0; i < Math.min(5, v.length) && hr < 0; i++) if (v[i].map(String).indexOf('利用者名') >= 0) hr = i;
@@ -90,11 +95,11 @@ function readClients_() {
   var list = [];
   for (var r = hr + 1; r < v.length; r++) {
     var row = v[r];
-    var get = function (name) { return col[name] >= 0 ? row[col[name]] : ''; };
+    var get = function (k) { var x = col[k] >= 0 ? row[col[k]] : ''; return x == null ? '' : x; };
     var name = String(get('氏名')).trim();
     if (!name) continue;
     // 利用者ID: A列の番号（見出しが空の通し番号の列）。無ければ行番号
-    var no = head[0] === '' && String(row[0]).trim() !== '' ? String(row[0]).trim() : 'r' + (r + 1);
+    var no = head[0] === '' && String(row[0] == null ? '' : row[0]).trim() !== '' ? String(row[0]).trim() : 'r' + (r + 1);
     var c = { 利用者ID: no, 氏名: name, ふりがな: String(get('ふりがな')).trim(), 施設名: fac, 部屋番号: String(get('部屋番号')).trim(),
       介護度: String(get('介護度')).trim(), 入居日: day_(get('入居日')), 退居日: day_(get('退去日')), 逝去日: day_(get('逝去日')) };
     var end = [c.退居日, c.逝去日].filter(function (d) { return /^\d{4}-\d{2}-\d{2}$/.test(d); }).sort()[0];
