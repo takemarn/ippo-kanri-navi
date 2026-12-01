@@ -1,6 +1,34 @@
-# IPPO管理ナビ（画面）
+# 一歩管理ナビ
 
-株式会社IPPO の職員向けアプリ「IPPO管理ナビ」の、LINE の中で開く画面（LIFF）です。素の HTML/CSS/JS でビルドはありません。GitHub Pages で `https://takemarn.github.io/ippo-navi/` として公開しています。
+株式会社IPPO・株式会社よかれの職員向けアプリ「一歩管理ナビ」です。公式LINE の中で開く画面（LIFF）で、職員はここだけに入力します。カイポケ（従来版）には書き込みの仕組みがないので、カイポケへはあとでロボット（RPA）が自動で入れる予定です。
+
+## どこに何を置くか
+
+| もの | 置き場所 |
+| --- | --- |
+| 仕様・決めごと・分担・進み具合・みんなの声 | Notion の「一歩管理ナビ」ページ（**こちらが正**） |
+| プログラム（画面・GAS） | この GitHub リポジトリ |
+| 利用者データ | Google スプレッドシート（全事業所共通で1つ。リポジトリには置かない） |
+| 請求の出口 | カイポケ（従来版） |
+
+プログラムが書けなくても大丈夫です。進め方は [docs/collaborate.md](docs/collaborate.md) を見てください（意見は Notion に書く → プログラムは Claude が作る → プルリクエストを見て決める）。
+
+## フォルダの説明
+
+| フォルダ | 中身 |
+| --- | --- |
+| （いちばん上）`index.html` `core.js` `style.css` `config.js` | 画面の入口と共通部品（くわしくは下の「ファイル」） |
+| `views/` `css/` | 画面ごとのプログラムと見た目 |
+| `richmenu/` | LINE のトーク画面の下に出る6つのメニュー |
+| `img/` | ロゴなどの画像（自社で作ったもの） |
+| `gas/` | Google スプレッドシート側で動くプログラム（Apps Script）。今は利用者DBとつなぐ下書き（`gas/user-db/`） |
+| `docs/` | 説明書き（共同作業の進め方など） |
+
+---
+
+## 画面（LIFF）のくわしい説明
+
+LINE の中で開く画面です。素の HTML/CSS/JS でビルドはありません。GitHub Pages で `https://takemarn.github.io/ippo-kanri-navi/` として公開しています。
 
 データの受け取りや保存は、非公開リポジトリ kiroku-app にある GAS（Google Apps Script）が行います。この画面は LINE の本人情報を GAS に渡すだけで、データを持ちません。GAS とのやりとりの決まりは kiroku-app の `docs/api.md` が正です。
 

@@ -1,0 +1,90 @@
+<div id="app">
+  <input id="q" placeholder="名前などで検索">
+  <button id="new">＋新規</button>
+  <ul id="list"></ul>
+  <form id="form" hidden></form>
+  <p id="msg"></p>
+</div>
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<script>
+const LIFF_ID = 'ここにLIFF ID';
+const GAS_URL = 'ここにApps ScriptのウェブアプリURL';
+let schema, rows = [], current = null;
+
+async function api(action, extra = {}) {
+  const res = await fetch(GAS_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ action, idToken: liff.getIDToken(), ...extra })
+  });
+  const j = await res.json();
+  if (!j.ok && !j.conflict) throw new Error(j.error);
+  return j;
+}
+
+function show(t) { document.getElementById('msg').textContent = t || ''; }
+
+function renderList() {
+  const q = document.getElementById('q').value.trim();
+  const ul = document.getElementById('list');
+  ul.innerHTML = '';
+  rows.filter(r => !q || Object.values(r).join(' ').includes(q)).forEach(r => {
+    const li = document.createElement('li');
+    // 一覧に出す項目：キー＋見出しの2〜3列目（列が変わっても動く）
+    li.textContent = [r[schema.key], ...schema.headers.filter(h => h !== schema.key).slice(0, 2).map(h => r[h])].join('　');
+    li.onclick = () => openForm(r);
+    ul.appendChild(li);
+  });
+}
+
+function openForm(row) {
+  current = row;
+  const f = document.getElementById('form');
+  f.innerHTML = '';
+  schema.headers.forEach(h => {
+    const label = document.createElement('label');
+    label.textContent = h;
+    const input = document.createElement('input');
+    input.name = h;
+    input.value = row ? (row[h] ?? '') : '';
+    if (schema.readOnly.includes(h) && (row || h !== schema.key)) input.readOnly = true;
+    label.appendChild(input);
+    f.appendChild(label);
+  });
+  const btn = document.createElement('button');
+  btn.textContent = row ? '保存' : '登録';
+  f.appendChild(btn);
+  f.hidden = false;
+}
+
+document.getElementById('form').onsubmit = async (e) => {
+  e.preventDefault();
+  const data = {};
+  new FormData(e.target).forEach((v, k) => { if (!schema.readOnly.includes(k) || (!current && k === schema.key)) data[k] = v; });
+  try {
+    const j = current
+      ? await api('update', { id: current[schema.key], data, expectedUpdatedAt: current['更新日時'] })
+      : await api('create', { data });
+    if (j.conflict) { show(j.error); openForm(j.row); return; }
+    show('保存しました');
+    await load();
+    document.getElementById('form').hidden = true;
+  } catch (err) { show(err.message); }
+};
+
+async function load() {
+  rows = (await api('list')).rows;
+  renderList();
+}
+
+(async () => {
+  await liff.init({ liffId: LIFF_ID });
+  if (!liff.isLoggedIn()) { liff.login(); return; }
+  try {
+    schema = await api('schema');
+    await load();
+  } catch (err) { show(err.message); }
+  document.getElementById('q').oninput = renderList;
+  document.getElementById('new').onclick = () => openForm(null);
+})();
+</script>
