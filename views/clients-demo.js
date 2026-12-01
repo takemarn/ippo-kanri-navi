@@ -1,5 +1,5 @@
 /* 利用者管理・記録・タスク依頼の見本データ（見本モードのときだけ使う）。
-   名前・住所・電話番号・保険番号はすべて架空。GAS の clients.js と同じ返事の形を返す（kiroku-app の docs/api.md「利用者・記録」） */
+   名前・住所・電話番号・保険番号はすべて架空。GAS の clients.js と同じ返事の形を返す（見本の返事（core.js の Demo・views/*-demo.js）の形「利用者・記録」） */
 (function () {
   'use strict';
   var I = window.IPPO;

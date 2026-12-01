@@ -1,9 +1,17 @@
-/* IPPO管理ナビ 画面。GAS との決まりは非公開リポジトリ kiroku-app の docs/api.md を参照。 */
+/* IPPO管理ナビ 画面。GAS とのやりとりの形は、見本の返事（下の Demo・views/*-demo.js）と README を参照（kiroku-app は削除した）。 */
 (function () {
   'use strict';
 
   var CFG = window.IPPO_CONFIG || {};
   var DEMO = !CFG.LIFF_ID || !CFG.API_URL;
+  // 利用者一覧だけ本物: 見本モードのまま、利用者の action だけ見るだけの GAS（CLIENTS_API_URL）に送る。LINE のログインはする
+  // 看護記録だけ本物: VISIT_API_URL（gas/visit-records）が入っていれば、看護記録の登録・写真・記録一覧はそこへ送る
+  var VISIT = DEMO && !!(CFG.LIFF_ID && CFG.VISIT_API_URL);
+  var VISIT_ACTIONS = ['visitMe', 'visitJoin', 'visitMonth', 'addVisitRecord', 'uploadVisitPhoto', 'clientRecords', 'searchRecords'];
+  var LIVE = DEMO && !!(CFG.LIFF_ID && (CFG.CLIENTS_API_URL || CFG.VISIT_API_URL));
+  var LIVE_ACTIONS = ['searchClients', 'clientInfo', 'clientPhoto', 'clientRecords', 'searchRecords',
+    'addRecord', 'deleteRecord', 'requestClientChange', 'uploadClientPhoto',
+    'whoami', 'staffList', 'staffApprove', 'staffReject', 'staffUpdate', 'staffRemove'];
   var state = { idToken: null, me: null, options: null };
   var app = document.getElementById('app');
 
@@ -36,10 +44,15 @@
 
   // ---------- GAS とのやりとり ----------
   function api(action, data, retried) {
-    if (DEMO) return Demo.call(action, data || {});
+    var url = CFG.API_URL;
+    if (DEMO) {
+      if (VISIT && VISIT_ACTIONS.indexOf(action) >= 0) url = CFG.VISIT_API_URL;
+      else if (LIVE && CFG.CLIENTS_API_URL && LIVE_ACTIONS.indexOf(action) >= 0) url = CFG.CLIENTS_API_URL;
+      else return Demo.call(action, data || {});
+    }
     var ctl = window.AbortController ? new AbortController() : null;
     var timer = ctl && setTimeout(function () { ctl.abort(); }, 60000); // GAS は順番待ち（最大20秒）＋処理があるので長めに
-    return fetch(CFG.API_URL, {
+    return fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ action: action, idToken: freshToken(), data: data || {} }),
@@ -54,7 +67,7 @@
         var e0 = new Error('サーバーから正しい返事がありませんでした。少し待ってからやり直してください'); e0.code = 500; throw e0;
       }
       if (res.ok) return res.data;
-      var e = new Error(res.message || 'エラーが起きました'); e.code = res.code; e.details = res.details || []; e.reason = res.reason || '';
+      var e = new Error(res.message || 'エラーが起きました'); e.code = res.code; e.details = res.details || []; e.reason = res.reason || ''; e.data = res.data || null;
       // LINE の本人確認の期限切れは、1回だけ取り直してやり直す
       if (e.reason === 'token' && !retried && renewToken()) return api(action, data, true);
       if (e.reason === 'token') e.message = 'LINE の本人確認の期限が切れました。LINE を閉じて、もう一度開いてください';
@@ -63,7 +76,7 @@
   }
   // LINE の IDトークン。送る前には取り直さない（入力中に画面が読み直されないように）。期限切れは GAS の 401（reason: token）で知る
   function freshToken() {
-    if (DEMO || !window.liff) return state.idToken;
+    if ((DEMO && !LIVE) || !window.liff) return state.idToken;
     try { return liff.getIDToken() || state.idToken; } catch (_) { return state.idToken; }
   }
   // 取り直し: まだ使えるトークンがあればそれ。無ければ LINE の中は開き直し、ブラウザはログインし直す。
@@ -91,6 +104,7 @@
       物品: ['フリー入力', '滅菌ガーゼ', '絆創膏', 'アルコール綿', 'サージカルテープ', 'フィルムドレッシング', 'ワセリン', 'オリーブ油', '吸引チューブ'],
       勤怠項目: ['欠勤', '残業・前残業', '遅刻', '早退', '有給', '休日出勤', '冬期休暇', '夏季休暇', '特別休暇', '打刻修正出勤', '打刻修正退勤'],
       施設: ['モア一津屋'],
+      職員: ['見本 太郎', '見本 花子', '見本 一郎', '例題 次郎', '例題 春子'], // 見本の visitMe が返す職員（看護記録の「同行した人」）
       タスク種類: ['初診', '退院', '新入居 施設', '新入居 自宅', '新入居 病院', '特指示月1回目', '特指示月2回目', '点滴', '訪問スケジュール入力', 'その他']
     },
     requests: [
@@ -356,7 +370,7 @@
   }
 
   window.IPPO = {
-    app: app, state: state, DEMO: DEMO, api: api, route: route, showError: showError, submit: submit, selectHtml: selectHtml,
+    app: app, state: state, DEMO: DEMO, CLIENTS_LIVE: !!(LIVE && CFG.CLIENTS_API_URL), VISIT_LIVE: VISIT, api: api, route: route, showError: showError, submit: submit, selectHtml: selectHtml,
     esc: esc, today: today, yen: yen, toast: toast, errorsBox: errorsBox, pill: pill, backLink: backLink,
     busy: busy, bootLoading: bootLoading, menuLoading: menuLoading, subMenu: subMenu, canApprove: canApprove,
     MENUS: MENUS, lastMenu: lastMenu, backHtml: backHtml, views: {}, cleanup: [], demo: {},
@@ -367,13 +381,15 @@
   // ---------- 起動 ----------
   function start() {
     document.getElementById('demo').hidden = !DEMO;
+    if (LIVE) document.getElementById('demo').textContent = '見本モード：' + (CFG.CLIENTS_API_URL ? '利用者一覧は本物（管理シートを見るだけ）' : '') +
+      (CFG.CLIENTS_API_URL && VISIT ? '、' : '') + (VISIT ? '看護記録は本物（登録すると保存されます）' : '') + '。ほかの画面は架空のデータで、送信しても保存されません。';
     // liff.line.me/LIFF_ID#apply で開かれたとき、行き先が liff.state に入って届くことがあるので拾っておく
     var st = new URLSearchParams(location.search).get('liff.state') || '';
     var stHash = st.indexOf('#') >= 0 ? st.slice(st.indexOf('#')) : '';
     if (!location.hash && stHash) history.replaceState(null, '', location.pathname + location.search + stHash);
     var first = (location.hash || '#menu').slice(1);
     app.innerHTML = MENUS.indexOf(first) > 0 ? menuLoading() : bootLoading();
-    var ready = DEMO ? Promise.resolve() : liff.init({ liffId: CFG.LIFF_ID }).then(function () {
+    var ready = DEMO && !LIVE ? Promise.resolve() : liff.init({ liffId: CFG.LIFF_ID }).then(function () {
       if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return new Promise(function () {}); }
       state.idToken = liff.getIDToken();
     });
@@ -387,6 +403,8 @@
       .then(function (r) {
         state.me = r[0]; state.options = r[1];
         document.getElementById('who').textContent = state.me.氏名;
+        // 一部だけ本物のとき（利用者一覧・看護記録）は、見本の名前ではなく LINE の名前を出す（看護記録を開くと職員シートの名前に変わる）
+        if (LIVE && window.liff) { try { var tk = liff.getDecodedIDToken(); if (tk && tk.name) document.getElementById('who').textContent = tk.name; } catch (_) {} }
         window.removeEventListener('hashchange', route);
         window.addEventListener('hashchange', route);
         route();

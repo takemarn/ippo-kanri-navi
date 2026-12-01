@@ -16,6 +16,11 @@
   var I = window.IPPO, app = I.app, state = I.state, api = I.api, esc = I.esc, toast = I.toast;
 
   var STATUS = ['居住中', '入院中', '退居', '登録なし'];
+  // 利用者一覧だけ本物（管理シートを見るだけ）のときは、書く・申請する入口を出さない
+  var RO = !!I.CLIENTS_LIVE;
+  // 看護記録だけ本物（gas/visit-records）のときは、見るだけでも看護記録と過去の記録は使える
+  var VISIT = !!I.VISIT_LIVE;
+  if (RO) STATUS = ['居住中', '入居予定', '退居'];
   var RECORD_KINDS = ['ヒヤリハット', '往診', '介護記録', '看護記録', '施設記録', '事故報告'];
   var WRITE_KINDS = ['看護記録', '介護記録', '施設記録', '往診'];
 
@@ -59,7 +64,7 @@
   var EN = {
     利用者管理: 'CLIENTS', 利用者検索結果: 'SEARCH RESULTS', 利用者操作: 'CLIENT MENU', 情報閲覧: 'OVERVIEW',
     看護記録: 'NURSING RECORD', 介護記録: 'CARE RECORD', 施設記録: 'FACILITY RECORD', 往診: 'HOME VISIT',
-    記録一覧: 'RECORDS', 記録検索結果: 'RECORD SEARCH', 利用者の新規登録: 'NEW CLIENT', 利用者データ修正: 'EDIT DATA', 登録内容を直す: 'EDIT DATA', 写真登録: 'PHOTO'
+    記録一覧: 'RECORDS', 報告書の下書き: 'REPORT DRAFT', 記録検索結果: 'RECORD SEARCH', 利用者の新規登録: 'NEW CLIENT', 利用者データ修正: 'EDIT DATA', 登録内容を直す: 'EDIT DATA', 写真登録: 'PHOTO'
   };
   // ページの外枠: 英字の小見出し・見出し・説明・右上の「戻る」
   function shell(title, sub, back, inner) {
@@ -77,7 +82,7 @@
     return '<' + t + ' class="cl-label' + (out ? ' cl-out' : '') + '">' + esc(jp) + (en ? '<small aria-hidden="true">' + esc(en) + '</small>' : '') + '</' + t + '>';
   }
   // ステータスの色つき札（居住中=緑、入院中=橙、退居=灰、登録なし=点線）
-  var ST_CLASS = { 居住中: 'live', 入院中: 'hosp', 退居: 'out', 登録なし: 'none' };
+  var ST_CLASS = { 居住中: 'live', 入居予定: 'plan', 入院中: 'hosp', 退居: 'out', 登録なし: 'none' };
   function stPill(s) { return s ? '<span class="cl-st ' + (ST_CLASS[s] || 'out') + '">' + esc(s) + '</span>' : ''; }
   // 記録の種別ごとの色（記録カードの左の帯と札に使う）
   var KIND_CLASS = { 看護記録: 'k-ns', 介護記録: 'k-cr', 施設記録: 'k-fc', 往診: 'k-dr', ヒヤリハット: 'k-hh', 事故報告: 'k-ac' };
@@ -270,7 +275,7 @@
       sec('いまの状態', chips('st', STATUS, cur.q.ステータス, true, 'いまの状態'), '選ばなければ、すべての状態の方が出ます。', 'STATUS') +
       sec('施設', chips('fac', facilities(), cur.q.施設, true, '施設'), '', 'FACILITY') +
       '<button type="button" class="cl-go" id="cl-search"><svg class="cl-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>利用者を探す</button>' +
-      '<hr class="cl-hr">' +
+      (RO ? '<p class="cl-note">' + (VISIT ? 'いまは利用者の情報を見ることと、看護記録を書くことができます。ほかの記録や登録の申請は、まだ使えません。' : 'いまは管理シートの利用者の情報を見るだけです。記録を書く・探す、登録の申請は、まだ使えません。') + '</p>' : '<hr class="cl-hr">' +
       lab('記録を探す', 'FIND RECORDS', true, 'h2') + '<p class="cl-desc cl-out">全員の記録の中から、種類や日付で探します（人を決めずに探すとき）。</p>' +
       sec('記録の種類', chips('rkind', RECORD_KINDS, cur.rq.種別, true, '記録の種類'), '選ばなければ、すべての種類が出ます。', 'TYPE') +
       sec('日付', dateRange(cur.rq), '1日だけ見るときは「この日だけ」に入れてください（開始日・終了日より優先）。', 'DATE') +
@@ -279,7 +284,7 @@
       '<button type="button" class="cl-go" id="cl-rsearch"><svg class="cl-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>記録を探す</button>' +
       '<hr class="cl-hr">' +
       '<div class="cl-card cl-newcard">' + lab('新しい利用者の登録', 'NEW') + '<p class="cl-desc">新しく入居される方を登録する申請です。承認されると、この一覧に出ます。</p>' +
-        '<button type="button" class="cl-clear" id="cl-new"><span aria-hidden="true" class="cl-plus">＋</span>新しい利用者を登録する</button></div>') + '</section>' +
+        '<button type="button" class="cl-clear" id="cl-new"><span aria-hidden="true" class="cl-plus">＋</span>新しい利用者を登録する</button></div>')) + '</section>' +
       I.backHtml('#menu', 'メニュー一覧に戻る');
     trackClicks(function (e) {
       onChipTap(e);
@@ -296,6 +301,7 @@
       }
     });
     onEnter(document.getElementById('cl-name'), function () { document.getElementById('cl-search').click(); });
+    if (RO && I.liveStaffLink) I.liveStaffLink(app.querySelector('.cl-shell')); // 許可できる人に「職員の許可」の入口（views/staff.js）
   }
   function dateRange(q) {
     return '<div class="cl-dates"><label>開始日<input type="date" id="cl-from" class="cl-input" value="' + esc(q.開始日 || '') + '"></label>' +
@@ -354,16 +360,35 @@
     // 夜勤で片手でも押しやすいよう、記録を書く4つは大きめの2列のボタンにして、スクロールせずに届く位置に置く
     var views = [
       ['OVERVIEW', '情報閲覧', '住所・保険・緊急連絡先などを見る', '#user-info'],
-      ['RECORDS', '過去の記録', 'これまでの記録を新しい順に見る', '#user-records']
+      ['RECORDS', '過去の記録', 'これまでの記録を新しい順に見る', '#user-records'],
+      ['REPORT', '報告書の下書き', 'その月の看護記録から、報告書の病状の経過を作る', '#user-report']
     ];
     var WRITE_NOTE = { 看護記録: 'バイタル・処置など', 介護記録: '食事・入浴・排せつなど', 施設記録: '居室・設備のこと', 往診: '医師の診察のこと' };
+    if (RO) {
+      app.innerHTML = shell('利用者操作', VISIT ? '看護記録を書くか、情報を見るかを選んでください。' : 'いまは情報を見るだけです。記録を書くのは、まだ使えません。', '#users-result',
+        clientCard(cur.card) +
+        (VISIT ? lab('記録を書く', 'WRITE', true, 'h2') + '<div class="cl-wgrid"><a class="cl-wt k-vn" href="#user-visit"><span class="cl-wt-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></span>' +
+          '<b>看護記録</b><span>バイタル・観察・ケア・写真</span></a></div>' : '') +
+        lab('見る', 'VIEW', true, 'h2') +
+        '<div class="cl-ops"><a class="cl-op k-view" href="#user-info"><small aria-hidden="true">OVERVIEW</small><b>情報閲覧</b><span>部屋番号・介護度・入居日などを見る</span>' +
+        '<i class="cl-op-go" aria-hidden="true"></i></a>' +
+        (VISIT ? '<a class="cl-op k-view" href="#user-records"><small aria-hidden="true">RECORDS</small><b>過去の記録</b><span>これまでの看護記録を新しい順に見る</span><i class="cl-op-go" aria-hidden="true"></i></a>' +
+          '<a class="cl-op k-view" href="#user-report"><small aria-hidden="true">REPORT</small><b>報告書の下書き</b><span>その月の看護記録から、報告書の病状の経過を作る</span><i class="cl-op-go" aria-hidden="true"></i></a>' : '') +
+        '</div>');
+      fillPhotos();
+      return;
+    }
     app.innerHTML = shell('利用者操作', 'この方について、記録を書くか、情報を見るかを選んでください。', '#users-result',
       clientCard(cur.card) +
       lab('記録を書く', 'WRITE', true, 'h2') +
       '<div class="cl-wgrid">' + WRITE_KINDS.map(function (k) {
+        // 看護記録はカイポケの看護記録書Ⅱと同じ項目の画面（views/visit.js の #user-visit）へ
+        if (k === '看護記録') return '<a class="cl-wt k-vn" href="#user-visit"><span class="cl-wt-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></span>' +
+          '<b>看護記録</b><span>バイタル・観察・ケア・写真</span></a>';
         return '<a class="cl-wt ' + KIND_CLASS[k] + '" href="#user-write" data-kind="' + esc(k) + '"><span class="cl-wt-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></span>' +
           '<b>' + esc(k) + '</b><span>' + esc(WRITE_NOTE[k]) + '</span></a>';
-      }).join('') + '</div>' +
+      }).join('') +
+      '</div>' +
       lab('見る', 'VIEW', true, 'h2') +
       '<div class="cl-ops">' + views.map(function (o) {
         return '<a class="cl-op k-view" href="' + o[3] + '"><small aria-hidden="true">' + o[0] + '</small><b>' + esc(o[1]) + '</b><span>' + esc(o[2]) + '</span>' +
@@ -836,6 +861,13 @@
       img.src = url;
     });
   }
+
+  // views/visit.js（訪問看護記録）が同じ見た目・同じ利用者の持ち方で画面を作るための部品
+  I.clientsKit = {
+    cur: function () { return cur; }, needClient: needClient, clientCard: clientCard, shell: shell, lab: lab,
+    chips: chips, readChips: readChips, onChipTap: onChipTap, fillPhotos: fillPhotos, overlay: overlay, failHtml: failHtml,
+    sendIdFor: sendIdFor, forgetSend: function () { lastSend = null; }, trackClicks: trackClicks, RO: RO, VISIT: VISIT
+  };
 
   I.views.users = viewTop;
   I.views['users-result'] = viewResult;

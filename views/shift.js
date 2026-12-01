@@ -7,7 +7,7 @@
    #shift-make   … シフト作成（承認者・管理者）: 参考アプリに映っていないので自社用に作った表。
                     日ごとに「日中（日勤・早出・遅出）」「夜勤」の人数を必要人数と比べ、足りない日を赤で示す。
                     マスを押すと下からシートが出て、勤務を選ぶと次の日へ進む（続けて入れられる）
-   GAS とのやりとり: shiftForm / submitShiftWishes / dayOffs / myShifts / shiftBoard / saveShifts / fixShifts / unfixShifts（kiroku-app の docs/api.md）
+   GAS とのやりとり: shiftForm / submitShiftWishes / dayOffs / myShifts / shiftBoard / saveShifts / fixShifts / unfixShifts（見本の返事（core.js の Demo・views/*-demo.js）の形）
    ・shiftForm の「状態」（{状態, 確定日時} の形）「提出可」: 提出可=false の月（確定済み・過ぎた月）は提出画面で入力を止める
    ・今日より前の日の希望は GAS が 400（1日でも混ざると全部失敗）なので、過ぎた日は変えられなくし、送信からも外す
    ・shiftBoard の職員の「所属施設」（配列）: 施設が2つ以上なら作成画面に施設タブ。saveShifts はタブの施設名を付けて送る

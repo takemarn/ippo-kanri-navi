@@ -1,0 +1,81 @@
+/* 訪問看護記録（#user-visit、views/visit.js）。土台は css/clients.css の cl-*。ここは記録書Ⅱの入力欄の並びだけ */
+
+.vs-form[hidden], .vs-form [hidden] { display: none !important; }
+/* iPhone の日付・時刻の欄は中身の幅で広がって枠からはみ出すので、枠の幅に収める */
+.vs-form input[type=date], .vs-form input[type=time] { display: block; width: 100%; min-width: 0; max-width: 100%; -webkit-appearance: none; appearance: none; text-align: left; }
+.vs-form input[type=date]::-webkit-date-and-time-value, .vs-form input[type=time]::-webkit-date-and-time-value { text-align: left; }
+.vs-card { display: flex; flex-direction: column; gap: 10px; }
+.vs-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 10px; }
+.vs-f { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.vs-wide, .vs-row { grid-column: 1 / -1; }
+.vs-l { font-size: 12px; font-weight: 700; color: #3a4150; }
+.vs-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.vs-me { margin: 0; font-size: 14px; font-weight: 700; }
+
+/* 数字の欄: 右に単位 */
+.vs-num { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.vs-num input { flex: 1; min-width: 0; text-align: right; font-size: 16px; font-variant-numeric: tabular-nums; }
+.vs-num i { font-style: normal; font-size: 11px; color: #6e7782; white-space: nowrap; }
+.vs-bp { display: flex; align-items: center; gap: 6px; }
+.vs-bp .vs-num { flex: 1; }
+.vs-bp > b { color: #9aa2ad; font-weight: 400; }
+.vs-time { display: flex; gap: 6px; align-items: center; }
+.vs-time input { flex: 1; min-width: 0; font-size: 16px; }
+.vs-f .cl-chips { gap: 8px 6px; }
+.vs-lastday { margin-top: 4px; }
+
+/* 入力ミスの欄は赤い枠 */
+.vs-bad input, .vs-bad select { border-color: var(--danger) !important; background: var(--danger-soft) !important; }
+.vs-bad .vs-l { color: var(--danger); }
+
+/* ケア: たたむカード。右に選んだ数 */
+.vs-care { display: flex; flex-direction: column; gap: 8px; }
+.vs-fold > summary { gap: 8px; }
+.vs-fold > summary .cl-label { flex: 1; }
+.vs-cnt { font-size: 11px; font-weight: 800; color: #d0457a; }
+.vs-fold .cl-chips { margin-top: 10px; }
+.vs-more { margin-top: 10px; }
+.vs-more > summary { font-size: 12px; font-weight: 700; color: var(--link); cursor: pointer; }
+.vs-other, .vs-short { margin-top: 8px; width: 100%; }
+textarea.vs-short { min-height: 56px; }
+.vs-psy { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; }
+
+/* 写真 */
+.vs-photos { display: flex; flex-wrap: wrap; gap: 8px; }
+.vs-photos:empty { display: none; }
+.vs-ph { position: relative; width: 84px; height: 84px; border-radius: 12px; overflow: hidden; background: #eef1f6; }
+.vs-ph img { width: 100%; height: 100%; object-fit: cover; }
+.vs-ph button { position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; border-radius: 50%; border: 0; background: rgba(0, 0, 0, .55); color: #fff; font-size: 14px; }
+.vs-addph { align-self: flex-start; display: inline-flex; align-items: center; cursor: pointer; }
+
+/* 確認・完了 */
+.vs-restored { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-radius: 12px; font-size: 12px; margin: 0; }
+.vs-confirm { display: flex; flex-direction: column; gap: 10px; }
+.vs-cf-h { margin: 0; font-size: 16px; }
+.vs-note { padding: 10px 12px; border-radius: 12px; font-size: 12px; line-height: 1.6; border-color: #f0d28a; background: var(--warn-soft); color: #6b4a10; }
+.vs-dl { display: grid; grid-template-columns: 5.5em 1fr; gap: 8px 10px; margin: 0; font-size: 13px; }
+.vs-dl dt { color: #6e7782; font-weight: 700; }
+.vs-dl dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
+.vs-fix { align-self: center; margin: 4px auto 0; display: block; }
+.vs-done { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.vs-done h2 { margin: 4px 0 0; font-size: 17px; }
+.vs-done p { margin: 0; }
+.vs-done-ic { width: 52px; height: 52px; fill: none; stroke: var(--ok); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+a.cl-go { display: flex; align-items: center; justify-content: center; text-decoration: none; }
+
+@media (max-width: 340px) {
+  .vs-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* はじめての方（名前を入れて申請） */
+.vs-join .vs-join-t { margin-top: 0; }
+.vs-join .cl-go { margin-top: 4px; }
+
+/* 報告書の下書き（views/report.js） */
+.rp-month { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rp-month b { font-size: 16px; }
+.rp-month .cl-mini:disabled { opacity: .4; }
+.rp-count { margin: 0; font-size: 13px; }
+.rp-count b { font-size: 26px; margin-right: 2px; }
+.rp-days { margin: 0; font-size: 13px; color: #444b57; line-height: 1.7; }
+textarea.rp-text { min-height: 260px; font-size: 15px; line-height: 1.7; }
