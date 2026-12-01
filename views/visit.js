@@ -105,14 +105,16 @@
   // ---------- 見本モード: GAS の addVisitRecord と同じ決まりで確かめる ----------
   var demoSent = {};
   if (I.DEMO && I.demo) {
-    I.demo.addVisitRecord = function (q) {
+    I.demo.addVisitRecord = function (q, me) {
       if (q.送信ID && demoSent[q.送信ID]) return demoSent[q.送信ID];
       var e = [];
       if (!/^\d{4}-\d{2}-\d{2}$/.test(q.訪問日 || '')) e.push('訪問日を入れてください');
       if (!/^\d{2}:\d{2}$/.test(q.開始 || '') || !/^\d{2}:\d{2}$/.test(q.終了 || '')) e.push('訪問の時間を入れてください');
       if (['医療保険', '保険外'].indexOf(q.サービス内容) < 0) e.push('サービス内容を選んでください');
       if (e.length) { var x = new Error('入力を確認してください'); x.details = e; throw x; }
-      var r = { 記録ID: 'VIS-DEMO' + Math.random().toString(36).slice(2, 7).toUpperCase(), カイポケ: '反映待ち' };
+      // 過去の記録に出るよう、見本の記録一覧にも 種別「看護記録」で入れる（本番の GAS も同じにする）
+      var rec = I.demo.addRecord ? I.demo.addRecord({ 利用者ID: q.利用者ID, 種別: '看護記録', 記録日: q.訪問日, 記録担当者: q.職員名 || me.氏名, メモ: q.メモ || '（看護記録）' }, me) : {};
+      var r = { 記録ID: rec.記録ID || 'VIS-DEMO' + Math.random().toString(36).slice(2, 7).toUpperCase(), カイポケ: '反映待ち' };
       if (q.送信ID) demoSent[q.送信ID] = r;
       return r;
     };
@@ -362,7 +364,8 @@
 
     // ---- 確認カード ----
     function line(k, v) { return v === '' || v == null || (v.length === 0) ? '' : '<dt>' + esc(k) + '</dt><dd>' + esc(v) + '</dd>'; }
-    function showConfirm(x, notes) {
+    // 確認カードと「過去の記録」に出す文（メモ）で使う、バイタル・観察・ケアの1行ずつ
+    function parts(x) {
       var b = x.バイタル, ob = x.観察;
       var vit = [
         b.体温 !== '' ? '体温 ' + b.体温 + '℃' : '',
@@ -384,6 +387,16 @@
       var careList = [];
       CARE.forEach(function (g) { if (x.ケア[g[0]].length) careList.push(g[0] + '：' + x.ケア[g[0]].join('・')); });
       if (x.ケア.医療の実施.length) careList.push('医療の実施：' + x.ケア.医療の実施.join('・'));
+      return { vit: vit, obs: obs, care: careList };
+    }
+    // 過去の記録（記録一覧）にそのまま出せる文。GAS は 種別「看護記録」の記録として メモ に入れる
+    function memoText(x) {
+      var p = parts(x);
+      return [x.開始 + '〜' + x.終了 + '　' + x.サービス内容 + (x.精神科 ? '（精神科）' : '') + (x.緊急訪問 ? '　緊急訪問' : '') + (x.同行者.length ? '　同行: ' + x.同行者.join('、') : ''),
+        p.vit, p.obs].concat(p.care).concat([x.観察記録]).filter(Boolean).join('\n');
+    }
+    function showConfirm(x, notes) {
+      var p = parts(x), vit = p.vit, obs = p.obs, careList = p.care;
       form.hidden = true;
       try { history.pushState({ ippoStep: 'confirm' }, ''); } catch (_) {}
       $('after').innerHTML =
@@ -428,7 +441,7 @@
         });
       });
       chain.then(function () {
-        var data = Object.assign({}, x, { 写真: photos.map(function (p) { return p.id; }) });
+        var data = Object.assign({}, x, { 写真: photos.map(function (p) { return p.id; }), 記録日: x.訪問日, 記録担当者: x.職員名, メモ: memoText(x) });
         data.送信ID = K.sendIdFor(data);
         return api('addVisitRecord', data);
       }).then(function (res) {
