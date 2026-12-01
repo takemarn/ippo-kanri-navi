@@ -171,6 +171,18 @@
       return '<label class="vs-psy">' + esc(k) + '<textarea id="v-psy' + i + '" class="cl-input vs-short" rows="2">' + esc(psy[k] || '') + '</textarea></label>';
     }).join('') + field('GAF（月のはじめの訪問だけ）', num('GAF', d.GAF, '点', false));
 
+    // 同行した人: options.職員（職員の名前の一覧）から2人まで選ぶ（カイポケも職員名は3人まで）。一覧が無いときは文字で入れる
+    function partnerHtml(sel) {
+      var me = (state.me && state.me.氏名) || '';
+      var staff = ((state.options && state.options.職員) || []).filter(function (n) { return n && n !== me; });
+      if (!staff.length) return '<input id="v-同行者" class="cl-input" autocomplete="off" placeholder="名前（2人なら、で区切る）" value="' + esc(sel.join('、')) + '">';
+      return '<div class="vs-pair">' + [0, 1].map(function (i) {
+        var cur = sel[i] || '', list = cur && staff.indexOf(cur) < 0 ? [cur].concat(staff) : staff;
+        return '<select id="v-同行' + i + '" class="cl-input" aria-label="同行した人' + (i + 1) + '人目"><option value="">' + (i ? '（2人目）' : '選ぶ') + '</option>' +
+          list.map(function (n) { return '<option' + (n === cur ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select>';
+      }).join('') + '</div>';
+    }
+
     var cardHtml = K.clientCard(c);
     app.innerHTML = K.shell('看護記録', 'カイポケの看護記録書Ⅱと同じ項目です。測っていない欄は空のままで大丈夫です。' + (restored ? '' : '書きかけは自動で残ります。'), '#user',
       cardHtml +
@@ -185,7 +197,7 @@
         field('サービス内容', chipsOf('svc', ['医療保険', '保険外'], [svc], false, 'サービス内容') + chipsOf('psy', ['精神科'], isPsy ? ['精神科'] : [], false), 'vs-row') +
         field('緊急訪問', chipsOf('emg', ['緊急訪問'], d.緊急訪問 ? ['緊急訪問'] : [], false), 'vs-row') +
         field('職員', '<p class="vs-me">' + esc((state.me && state.me.氏名) || '') + '</p>', 'vs-row') +
-        field('同行した人（いれば）', '<input id="v-同行者" class="cl-input" autocomplete="off" placeholder="例: 見本 花子" value="' + esc((d.同行者 || []).join('、')) + '">', 'vs-row')
+        field('同行した人（いれば）', partnerHtml(d.同行者 || []), 'vs-row')
       ) +
       card('バイタル', 'VITALS', '<div class="vs-grid">' + vitalsHtml + '</div>') +
       card('観察', 'OBSERVE',
@@ -286,7 +298,8 @@
         利用者ID: cur.id, 訪問日: val('訪問日'), 開始: val('開始'), 終了: val('終了'),
         緊急訪問: !!K.readChips(form, 'emg').length, サービス内容: one(form, 'svc'), 精神科: psyOn,
         職員名: (state.me && state.me.氏名) || '',
-        同行者: val('同行者').split(/[、,，\s]+/).filter(Boolean),
+        同行者: $('同行者') ? val('同行者').split(/[、,，]+/).map(function (n) { return n.trim(); }).filter(Boolean)
+          : [val('同行0'), val('同行1')].filter(function (n, i, a) { return n && a.indexOf(n) === i; }),
         バイタル: vit,
         観察: {
           意識状態: val('意識状態'), 浮腫: one(form, '浮腫'), 睡眠: K.readChips(form, '睡眠'),
