@@ -135,7 +135,11 @@
     if (who) return draw();
     app.innerHTML = '<div class="cl-loading" role="status"><p class="cl-loading-t"><span class="cl-spin" aria-hidden="true"></span>看護記録の準備中...</p></div>';
     var g = I.gen;
-    api('visitMe', {}).then(function (r) { who = r || {}; if (g === I.gen) draw(); }).catch(function (e) {
+    api('visitMe', {}).then(function (r) {
+      who = r || {};
+      if (I.VISIT_LIVE && who.氏名) { var w = document.getElementById('who'); if (w) w.textContent = who.氏名; } // 右上の名前も職員シートの名前に
+      if (g === I.gen) draw();
+    }).catch(function (e) {
       if (g !== I.gen) return;
       app.innerHTML = K.shell('看護記録', '', '#user', K.failHtml(e) + '<button type="button" class="cl-go" id="v-retry">もう一度読み込む</button>');
       document.getElementById('v-retry').addEventListener('click', viewVisit);
