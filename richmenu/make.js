@@ -3,12 +3,12 @@
 //   playwright が必要。FONT_DIR に noto500.woff2 / noto800.woff2（Noto Sans JP）を置くとその字で描く。
 //   ImageMagick（convert）があれば JPEG の画質を調整して 1MB 未満にする。
 // 見た目: 白いカード 3列×2段。上にふっくらしたイラスト、下に「日本語の名前」「英語の小見出し」「＞の丸ボタン」。
-// 中身（名前・色）は tiles.js、イラストは art.js。
+// 中身（名前・色・並び）は tiles.js（rich: true の6つ）、イラストは art.js。
 const path = require('path');
 const fs = require('fs');
 const { execFileSync } = require('child_process');
 const { chromium } = require('playwright');
-const TILES = require('./tiles.js');
+const TILES = require('./tiles.js').filter((t) => t.rich);
 const ART = require('./art.js');
 
 const W = 2500, H = 1686;
@@ -18,7 +18,7 @@ const fontDir = process.env.FONT_DIR;
 const face = (w) => fontDir && fs.existsSync(path.join(fontDir, 'noto' + w + '.woff2'))
   ? `@font-face{font-family:RM;font-weight:${w};src:url(data:font/woff2;base64,${fs.readFileSync(path.join(fontDir, 'noto' + w + '.woff2')).toString('base64')}) format('woff2')}` : '';
 
-// カードの背景の飾り（角の色面・波）。色はタイルごとの tint / color から作る
+// カードの背景の飾り（角の色面・波）。色はタイルごとの tint / color から作る。tiles.js の no の順
 const DECO = [
   // 1: 左上に金の角（外へ向かって薄く）、右上に細い金の L 字線、下にごく淡い波
   (t) => `<path d="M0 0H210C125 45 55 105 0 200Z" fill="url(#gc)" filter="url(#sb)"/><path d="M640 52H760V200" fill="none" stroke="${t.color}" stroke-opacity=".35" stroke-width="4"/>
@@ -32,7 +32,9 @@ const DECO = [
   // 5: 下に淡い波＋右下に濃い波
   (t) => `<path d="M0 640C220 580 420 740 805 640V815H0Z" fill="${t.tint}" opacity=".45" filter="url(#s)"/><path d="M805 420C700 600 560 760 380 815H805Z" fill="url(#g1)" opacity=".6" filter="url(#s)"/>`,
   // 6: 下に重なる波
-  (t) => `<path d="M0 600C200 560 330 700 805 560V815H0Z" fill="#dcecef" opacity=".7" filter="url(#s)"/><path d="M0 700C260 650 520 780 805 680V815H0Z" fill="url(#g1)" opacity=".4" filter="url(#s)"/>`
+  (t) => `<path d="M0 600C200 560 330 700 805 560V815H0Z" fill="#dcecef" opacity=".7" filter="url(#s)"/><path d="M0 700C260 650 520 780 805 680V815H0Z" fill="url(#g1)" opacity=".4" filter="url(#s)"/>`,
+  // 7: 右上にやわらかな面、下に淡い波
+  (t) => `<path d="M805 0H480C580 60 690 130 805 280Z" fill="${t.tint}" opacity=".75" filter="url(#s)"/><path d="M0 620C220 570 440 720 805 600V815H0Z" fill="url(#g1)" opacity=".4" filter="url(#s)"/>`
 ];
 
 // SVG の id はページ全体で 1 つずつにする（カードごとに番号を付ける）
@@ -46,8 +48,8 @@ const cards = TILES.map((t, i) => {
       <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${t.tint}"/><stop offset="1" stop-color="${t.color}" stop-opacity=".3"/></linearGradient>
       <linearGradient id="gc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e6bd7c"/><stop offset=".75" stop-color="#e6bd7c" stop-opacity=".8"/><stop offset="1" stop-color="#e6bd7c" stop-opacity="0"/></linearGradient>
       <filter id="s" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="18"/></filter><filter id="sb"><feGaussianBlur stdDeviation="2"/></filter></defs>
-      ${DECO[i](t)}</svg>`)}
-    <svg class="art" viewBox="0 0 240 200">${ART[i]}</svg>
+      ${DECO[t.no - 1](t)}</svg>`)}
+    <svg class="art" viewBox="0 0 240 200">${ART[t.no - 1]}</svg>
     <b>${t.label}</b><small>${t.en}</small>
     <span><svg viewBox="0 0 24 24"><path d="M10 7l5 5-5 5"/></svg></span></div>`;
 }).join('');
