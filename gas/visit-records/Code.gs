@@ -8,7 +8,8 @@
  *  ・管理シート（利用者の一覧）には触らない。利用者の一覧は gas/clients-readonly が見るだけで読む
  *
  *  シート（無ければ setup が作る）:
- *    職員      氏名 | LINE ID | 使える | 最初に開いた日時
+ *    職員      氏名 | LINE ID | 使える | 最初に開いた日時 | LINEの名前
+ *              氏名は本人がアプリで入れる（申請）。管理者は本人か確かめて「使える」に ○ を付けるだけ
  *    看護記録  1訪問1行。列は下の COLS。最後の「カイポケ反映」は RPA が入れたら印を付ける欄
  *
  *  スクリプト プロパティ（どれも無くてよい）:
@@ -16,7 +17,8 @@
  *    PHOTO_FOLDER_ID  写真のフォルダ。setup が作って入れる
  *
  *  画面とのやりとり: POST 本文(JSON, text/plain) { action, idToken, data } → { ok: true, data } / { ok: false, code, message, details?, reason? }
- *    visitMe          → { 氏名, 職員: [同行者に出す名前] }
+ *    visitMe          → { 氏名, 職員: [同行者に出す名前] }（まだ ○ が無い人は 403 reason: notStaff。data.申請した名前 があれば返す）
+ *    visitJoin        { 氏名 } → { 状態: '申請済み'|'登録済み', 氏名 }（○ が無い人だけ。自分の名前を職員シートに入れる）
  *    uploadVisitPhoto { ファイル: 'data:image/jpeg;base64,…', 利用者ID } → { 添付ファイルID }
  *    addVisitRecord   README「看護記録の形」 → { 記録ID }
  *    clientRecords    { 利用者ID, 開始日?, 終了日?, 単日?, 文字? } → { 一覧 }（過去の記録）
@@ -26,7 +28,7 @@ var DEFAULT_CHANNEL = '2012837301'; // config.js の LIFF_ID のハイフンの�
 var P = PropertiesService.getScriptProperties();
 var TZ = 'Asia/Tokyo';
 var STAFF_SHEET = '職員', REC_SHEET = '看護記録';
-var STAFF_HEAD = ['氏名', 'LINE ID', '使える', '最初に開いた日時'];
+var STAFF_HEAD = ['氏名', 'LINE ID', '使える', '最初に開いた日時', 'LINEの名前'];
 var PSY = ['生活リズムの確立', '家事能力、社会技能等の獲得', '対人関係の改善（家族含む）', '社会資源活用の支援',
   '薬物療法継続への援助', '身体合併症の発症・悪化の防止', 'その他'];
 var CARE = ['清拭', '入浴', '整容', '洗面等', '更衣介助・整衣', '排泄介助', '食事介助', '服薬介助', '環境整備', '管理・指導', '医療の実施'];
@@ -67,6 +69,8 @@ var COLS = [
 function doPost(e) {
   try {
     var req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    // 名前を入れて申請する（まだ ○ が無い人も使える）
+    if (req.action === 'visitJoin') return ok_(join_(verify_(req.idToken), (req.data || {}).氏名));
     var me = auth_(req.idToken), data = req.data || {};
     switch (req.action) {
       case 'visitMe': return ok_({ 氏名: me.氏名, 職員: staff_().filter(function (s) { return s.使える; }).map(function (s) { return s.氏名; }) });
@@ -77,7 +81,7 @@ function doPost(e) {
       default: throw fail_(400, 'この操作は、まだこのアプリではできません');
     }
   } catch (err) {
-    if (err && err.isFail) return out_({ ok: false, code: err.code, message: err.message, details: err.details || [], reason: err.reason || '' });
+    if (err && err.isFail) return out_({ ok: false, code: err.code, message: err.message, details: err.details || [], reason: err.reason || '', data: err.data || null });
     // 記録の中身はログに出さない。エラーの種類と文だけ
     console.error('予期しないエラー: ' + (err && err.name) + ' ' + (err && err.message));
     return out_({ ok: false, code: 500, message: 'サーバーでエラーが起きました。少し待ってからやり直してください' });
@@ -96,21 +100,30 @@ function setup() {
 }
 
 // ---------- 本人確認 ----------
-function auth_(idToken) {
+// LINE の IDトークンを LINE に確かめる。返すのは LINE の番号（sub）と LINE の名前
+function verify_(idToken) {
   if (!idToken) throw fail_(401, 'LINE のログインが確認できませんでした。LINE から開き直してください', 'token');
   var res = UrlFetchApp.fetch('https://api.line.me/oauth2/v2.1/verify', {
     method: 'post', muteHttpExceptions: true,
     payload: { id_token: idToken, client_id: P.getProperty('LINE_CHANNEL_ID') || DEFAULT_CHANNEL }
   });
   if (res.getResponseCode() !== 200) throw fail_(401, 'LINE の本人確認の期限が切れました', 'token');
-  var sub = String(JSON.parse(res.getContentText()).sub || '');
+  var j = JSON.parse(res.getContentText()), sub = String(j.sub || '');
   if (!sub) throw fail_(401, 'LINE の本人確認ができませんでした', 'token');
-  var me = staff_().filter(function (s) { return s.LINEID === sub; })[0];
-  if (!me) { askJoin_(sub); me = { 氏名: '', 使える: false }; }
+  return { sub: sub, lineName: String(j.name || '').slice(0, 50) };
+}
+// 職員シートで ○ の人だけ通す。名簿に無い人は LINE の番号と LINE の名前を下に足して 403（画面が名前の申請を出す）
+function auth_(idToken) {
+  var v = verify_(idToken);
+  var me = staff_().filter(function (s) { return s.LINEID === v.sub; })[0];
+  if (!me) { askJoin_(v); me = { 氏名: '', 使える: false }; }
   if (!me.使える || !me.氏名) {
-    throw fail_(403, '看護記録を書ける職員として、まだ登録されていません。管理者に「職員」シートで名前と ○ を入れてもらってください（番号: ' + sub + '）', 'notStaff');
+    var x = fail_(403, me.氏名 ? '「' + me.氏名 + '」で申請しています。管理者が確かめて ○ を付けると、看護記録を書けるようになります。'
+      : '看護記録を書くには、お名前を入れて申請してください。管理者が確かめて ○ を付けると使えるようになります。', 'notStaff');
+    x.data = { 申請した名前: me.氏名 || '', LINEの名前: v.lineName };
+    throw x;
   }
-  me.sub = sub;
+  me.sub = v.sub;
   return me;
 }
 function staff_() {
@@ -119,16 +132,37 @@ function staff_() {
   for (var r = 1; r < v.length; r++) {
     var id = String(v[r][1] || '').trim();
     if (!id) continue;
-    out.push({ 氏名: String(v[r][0] || '').trim(), LINEID: id, 使える: /^[○〇◯oO]$/.test(String(v[r][2] || '').trim()) });
+    out.push({ 氏名: String(v[r][0] || '').trim(), LINEID: id, 使える: /^[○〇◯oO]$/.test(String(v[r][2] || '').trim()), 行: r + 1 });
   }
   return out;
 }
-// 名簿に無い人が開いたら、LINE の番号だけを下に足す（名前と ○ は管理者が入れる）
-function askJoin_(sub) {
+// 名簿に無い人が開いたら、LINE の番号と LINE の名前を下に足す（○ は管理者が入れる）
+function askJoin_(v) {
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
-    if (staff_().some(function (s) { return s.LINEID === sub; })) return;
-    sheet_(SpreadsheetApp.getActive(), STAFF_SHEET, STAFF_HEAD).appendRow(['', sub, '', now_()]);
+    if (staff_().some(function (s) { return s.LINEID === v.sub; })) return;
+    var sh = sheet_(SpreadsheetApp.getActive(), STAFF_SHEET, STAFF_HEAD);
+    sh.appendRow(STAFF_HEAD.map(function (h) { return { 'LINE ID': v.sub, '最初に開いた日時': now_(), 'LINEの名前': safe_(v.lineName) }[h] || ''; }));
+  } finally { lock.releaseLock(); }
+}
+// 本人が名前を入れて申請する。○ が付いている人は変えない（名前の書き換えで別人にならないように）
+function join_(v, name) {
+  name = String(name || '').replace(/\s+/g, ' ').trim();
+  if (!name || name.length > 30) { var x = fail_(400, 'お名前を入れてください'); x.details = ['お名前は30文字までで入れてください']; throw x; }
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var sh = sheet_(SpreadsheetApp.getActive(), STAFF_SHEET, STAFF_HEAD);
+    var me = staff_().filter(function (s) { return s.LINEID === v.sub; })[0];
+    if (me && me.使える && me.氏名) return { 状態: '登録済み', 氏名: me.氏名 };
+    var head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
+    if (!me) {
+      sh.appendRow(head.map(function (h) { return { '氏名': safe_(name), 'LINE ID': v.sub, '最初に開いた日時': now_(), 'LINEの名前': safe_(v.lineName) }[h] || ''; }));
+    } else {
+      sh.getRange(me.行, head.indexOf('氏名') + 1).setValue(safe_(name));
+      var ln = head.indexOf('LINEの名前');
+      if (ln >= 0 && v.lineName) sh.getRange(me.行, ln + 1).setValue(safe_(v.lineName));
+    }
+    return { 状態: '申請済み', 氏名: name };
   } finally { lock.releaseLock(); }
 }
 

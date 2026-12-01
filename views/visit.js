@@ -141,9 +141,42 @@
       if (g === I.gen) draw();
     }).catch(function (e) {
       if (g !== I.gen) return;
+      if (e && e.reason === 'notStaff') return joinForm(e);
       app.innerHTML = K.shell('看護記録', '', '#user', K.failHtml(e) + '<button type="button" class="cl-go" id="v-retry">もう一度読み込む</button>');
       document.getElementById('v-retry').addEventListener('click', viewVisit);
     });
+  }
+  // まだ職員シートで ○ が無い人: 自分の名前を入れて申請する（管理者が名前と LINE の名前を見て ○ を付ける）
+  function joinForm(e) {
+    var d = (e && e.data) || {}, applied = d.申請した名前 || '';
+    app.innerHTML = K.shell('看護記録', '', '#user',
+      '<section class="cl-card vs-card vs-join">' + K.lab(applied ? '申請しています' : 'はじめての方へ', 'JOIN', false, 'h2') +
+        '<p class="cl-desc vs-join-t">' + esc(e.message) + '</p>' +
+        '<label class="vs-f"><span class="vs-l">お名前（フルネーム）</span><input id="v-jname" class="cl-input" autocomplete="name" placeholder="例: 見本 花子" value="' + esc(applied || '') + '"></label>' +
+        (d.LINEの名前 ? '<p class="cl-desc">LINE の名前「' + esc(d.LINEの名前) + '」も一緒に管理者に伝わります。</p>' : '') +
+        '<div id="v-jerr"></div>' +
+        '<button type="button" class="cl-go" id="v-join">' + (applied ? '名前を直して申請し直す' : 'この名前で申請する') + '</button>' +
+        (applied ? '<button type="button" class="cl-mini vs-fix" id="v-recheck">○ が付いたか確かめる</button>' : '') +
+      '</section>');
+    var btn = document.getElementById('v-join');
+    btn.addEventListener('click', function () {
+      var name = document.getElementById('v-jname').value.trim(), box = document.getElementById('v-jerr');
+      if (!name) { box.innerHTML = I.errorsBox(['お名前を入れてください']); return; }
+      btn.disabled = true; btn.textContent = '申請中…'; box.innerHTML = '';
+      var g = I.gen;
+      api('visitJoin', { 氏名: name }).then(function (r) {
+        if (g !== I.gen) return;
+        if (r && r.状態 === '登録済み') { who = null; viewVisit(); return; }
+        toast('申請しました');
+        joinForm({ message: '「' + name + '」で申請しました。管理者が確かめて ○ を付けると、看護記録を書けるようになります。', data: { 申請した名前: name, LINEの名前: d.LINEの名前 } });
+      }).catch(function (x) {
+        if (g !== I.gen) return;
+        btn.disabled = false; btn.textContent = 'この名前で申請する';
+        box.innerHTML = x.details && x.details.length ? I.errorsBox(x.details) : K.failHtml(x);
+      });
+    });
+    var rc = document.getElementById('v-recheck');
+    if (rc) rc.addEventListener('click', function () { who = null; viewVisit(); });
   }
   function draw() {
     var cur = K.cur(), c = cur.card || {};

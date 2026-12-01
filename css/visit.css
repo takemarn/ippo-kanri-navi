@@ -66,3 +66,7 @@ a.cl-go { display: flex; align-items: center; justify-content: center; text-deco
 @media (max-width: 340px) {
   .vs-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* はじめての方（名前を入れて申請） */
+.vs-join .vs-join-t { margin-top: 0; }
+.vs-join .cl-go { margin-top: 4px; }
