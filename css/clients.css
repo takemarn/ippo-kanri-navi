@@ -255,6 +255,7 @@ h2.cl-label { font-size: 13px; }
 }
 .cl-st::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .cl-st.live { color: #157a3a; background: #e3f5e8; }
+.cl-st.plan { color: #1f5fb4; background: #e3eefd; }
 .cl-st.hosp { color: #a45a00; background: #fff0db; }
 .cl-st.out { color: #5b6470; background: #eef1f5; }
 .cl-st.none { color: #6e7782; background: #fff; border: 1px dashed #c9cfd9; }
@@ -262,6 +263,7 @@ h2.cl-label { font-size: 13px; }
 [data-chips="st"] .cl-chip { padding: 0 9px; }
 [data-chips="st"] .cl-chip::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 4px; vertical-align: 1px; background: #9aa2ad; }
 [data-chips="st"] .cl-chip[data-v="居住中"]::before { background: #1f9a4b; }
+[data-chips="st"] .cl-chip[data-v="入居予定"]::before { background: #2f7bd6; }
 [data-chips="st"] .cl-chip[data-v="入院中"]::before { background: #e08a00; }
 [data-chips="st"] .cl-chip[data-v="登録なし"]::before { background: #fff; border: 1px dashed #9aa2ad; width: 5px; height: 5px; }
 .cl-chip.on { box-shadow: inset 0 0 0 1px var(--cl-chip-on-line), 0 1px 3px rgba(60, 90, 140, .1); }

@@ -18,7 +18,7 @@
   var STATUS = ['居住中', '入院中', '退居', '登録なし'];
   // 利用者一覧だけ本物（管理シートを見るだけ）のときは、書く・申請する入口を出さない
   var RO = !!I.CLIENTS_LIVE;
-  if (RO) STATUS = ['居住中', '退居'];
+  if (RO) STATUS = ['居住中', '入居予定', '退居'];
   var RECORD_KINDS = ['ヒヤリハット', '往診', '介護記録', '看護記録', '施設記録', '事故報告'];
   var WRITE_KINDS = ['看護記録', '介護記録', '施設記録', '往診'];
 
@@ -80,7 +80,7 @@
     return '<' + t + ' class="cl-label' + (out ? ' cl-out' : '') + '">' + esc(jp) + (en ? '<small aria-hidden="true">' + esc(en) + '</small>' : '') + '</' + t + '>';
   }
   // ステータスの色つき札（居住中=緑、入院中=橙、退居=灰、登録なし=点線）
-  var ST_CLASS = { 居住中: 'live', 入院中: 'hosp', 退居: 'out', 登録なし: 'none' };
+  var ST_CLASS = { 居住中: 'live', 入居予定: 'plan', 入院中: 'hosp', 退居: 'out', 登録なし: 'none' };
   function stPill(s) { return s ? '<span class="cl-st ' + (ST_CLASS[s] || 'out') + '">' + esc(s) + '</span>' : ''; }
   // 記録の種別ごとの色（記録カードの左の帯と札に使う）
   var KIND_CLASS = { 看護記録: 'k-ns', 介護記録: 'k-cr', 施設記録: 'k-fc', 往診: 'k-dr', ヒヤリハット: 'k-hh', 事故報告: 'k-ac' };

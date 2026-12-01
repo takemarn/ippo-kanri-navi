@@ -199,8 +199,11 @@ function readClients_() {
     var no = head[0] === '' && String(row[0] == null ? '' : row[0]).trim() !== '' ? String(row[0]).trim() : 'r' + (r + 1);
     var c = { 利用者ID: no, 氏名: name, ふりがな: String(get('ふりがな')).trim(), 施設名: fac, 部屋番号: String(get('部屋番号')).trim(),
       介護度: String(get('介護度')).trim(), 入居日: day_(get('入居日')), 退居日: day_(get('退去日')), 逝去日: day_(get('逝去日')) };
+    // 状態: 退去日か逝去日が今日以前→退居／入居日と退去日が空、または入居日が先→入居予定／それ以外→居住中
     var end = [c.退居日, c.逝去日].filter(function (d) { return /^\d{4}-\d{2}-\d{2}$/.test(d); }).sort()[0];
-    c.ステータス = end && end <= td ? '退居' : '居住中';
+    var dated = /^\d{4}-\d{2}-\d{2}$/.test(c.入居日);
+    c.ステータス = end && end <= td ? '退居'
+      : ((!c.入居日 && !c.退居日) || (dated && c.入居日 > td)) ? '入居予定' : '居住中';
     list.push(c);
   }
   return { fac: fac, list: list };
