@@ -187,3 +187,17 @@ button:disabled { opacity: .5; cursor: default; }
 .register p { margin: 0; line-height: 1.7; }
 .register form { display: flex; flex-direction: column; gap: 12px; }
 .register input { font-size: 22px; letter-spacing: .25em; text-align: center; }
+
+/* ---------- タブレット・パソコンで開いたとき ----------
+   画面はスマホの縦長に合わせて作ってある。広い画面では、並びはそのまま全体を少し大きく映す（zoom）。
+   字・ボタン・余白が同じ割合で大きくなるので、スマホと同じ見た目のまま読みやすくなる。
+   zoom をかけると vh も同じ倍率で大きくなるので、画面の高さを使う所は倍率で割り戻す */
+:root { --z: 1; }
+@media (min-width: 760px) and (min-height: 560px) { :root { --z: 1.15; } }
+@media (min-width: 1000px) and (min-height: 640px) { :root { --z: 1.25; } }
+@media (min-width: 760px) and (min-height: 560px) {
+  html { zoom: var(--z); }
+  body { min-height: calc(100vh / var(--z)); min-height: calc(100dvh / var(--z)); }
+  .sft-sheet { max-height: calc(82dvh / var(--z)); }
+  .mk-scroll { max-height: calc(100dvh / var(--z) - 200px); }
+}
