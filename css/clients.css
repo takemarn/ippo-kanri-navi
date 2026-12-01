@@ -573,3 +573,6 @@ h2.cl-label { font-size: 15px; color: #2f2a7a; }
 }
 .sf-remove { color: #b0202f; }
 .sf-remove.sure { background: #fdecee; border-radius: 10px; padding: 0 10px; text-decoration: none; }
+.sf-check { width: 100%; justify-content: flex-start; min-height: 40px; }
+a.cl-clear { text-decoration: none; gap: 8px; }
+a.cl-clear .badge { flex: none; }
