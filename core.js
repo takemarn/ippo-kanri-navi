@@ -7,7 +7,7 @@
   // 利用者一覧だけ本物: 見本モードのまま、利用者の action だけ見るだけの GAS（CLIENTS_API_URL）に送る。LINE のログインはする
   // 看護記録だけ本物: VISIT_API_URL（gas/visit-records）が入っていれば、看護記録の登録・写真・記録一覧はそこへ送る
   var VISIT = DEMO && !!(CFG.LIFF_ID && CFG.VISIT_API_URL);
-  var VISIT_ACTIONS = ['visitMe', 'addVisitRecord', 'uploadVisitPhoto', 'clientRecords', 'searchRecords'];
+  var VISIT_ACTIONS = ['visitMe', 'visitJoin', 'addVisitRecord', 'uploadVisitPhoto', 'clientRecords', 'searchRecords'];
   var LIVE = DEMO && !!(CFG.LIFF_ID && (CFG.CLIENTS_API_URL || CFG.VISIT_API_URL));
   var LIVE_ACTIONS = ['searchClients', 'clientInfo', 'clientPhoto', 'clientRecords', 'searchRecords',
     'addRecord', 'deleteRecord', 'requestClientChange', 'uploadClientPhoto',
@@ -67,7 +67,7 @@
         var e0 = new Error('サーバーから正しい返事がありませんでした。少し待ってからやり直してください'); e0.code = 500; throw e0;
       }
       if (res.ok) return res.data;
-      var e = new Error(res.message || 'エラーが起きました'); e.code = res.code; e.details = res.details || []; e.reason = res.reason || '';
+      var e = new Error(res.message || 'エラーが起きました'); e.code = res.code; e.details = res.details || []; e.reason = res.reason || ''; e.data = res.data || null;
       // LINE の本人確認の期限切れは、1回だけ取り直してやり直す
       if (e.reason === 'token' && !retried && renewToken()) return api(action, data, true);
       if (e.reason === 'token') e.message = 'LINE の本人確認の期限が切れました。LINE を閉じて、もう一度開いてください';
