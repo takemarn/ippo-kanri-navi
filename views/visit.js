@@ -5,10 +5,11 @@
      出さないと決めたもの: リハビリ・服薬セッティング（薬局がする）。音声入力ボタンは付けない（決めごと）
    医療の実施（22種類）: この利用者で前に使った処置だけを先に出し、残りは「ほかの処置も出す」で開く（この端末に覚える）
    送信の流れ: 登録する → 項目の下に赤字 → 確認カード（いつもと違う値は黄色で知らせる）→ 送信中 → 完了カード。
-     写真は先に uploadAttachment（1枚ずつ、長い辺1600pxの JPEG）→ 返る 添付ファイルID を 写真 に入れて addVisitRecord。
+     写真は先に uploadVisitPhoto（1枚ずつ、長い辺1600pxの JPEG）→ 返る 添付ファイルID を 写真 に入れて addVisitRecord。
      送信ID は中身が同じなら同じID（clients.js の sendIdFor）。送れた写真のIDは覚えて、送り直しでは使い回す
    書きかけ: 利用者ごとにこの端末（タブを閉じるまで）に残す。登録したら消す
-   GAS: addVisitRecord（新しい action。形は README の「訪問看護記録」）。カイポケへは RPA が入れる */
+   GAS: visitMe（本人の名前・同行者の一覧）/ uploadVisitPhoto / addVisitRecord。本番は gas/visit-records（config.js の VISIT_API_URL）。
+     形は README の「看護記録の形」。カイポケへはあとで RPA が入れる */
 (function () {
   'use strict';
   var I = window.IPPO, app = I.app, state = I.state, api = I.api, esc = I.esc, toast = I.toast;
@@ -98,8 +99,13 @@
       img.src = url;
     });
   }
-  if (I.DEMO && I.demo && !I.demo.uploadAttachment) {
-    I.demo.uploadAttachment = function () { return { 添付ファイルID: 'FILE-DEMO-' + Math.random().toString(36).slice(2, 8).toUpperCase() }; };
+  if (I.DEMO && I.demo) {
+    I.demo.uploadVisitPhoto = function (d) {
+      if (!/^data:image\/jpeg;base64,/.test((d && d.ファイル) || '')) throw new Error('JPEG の写真を送ってください');
+      return { 添付ファイルID: 'FILE-DEMO-' + Math.random().toString(36).slice(2, 8).toUpperCase() };
+    };
+    // 本番（gas/visit-records）は、LINE のログインから職員の名簿で本人の名前を決め、同行者に出す職員の名前も返す
+    I.demo.visitMe = function (q, me) { return { 氏名: me.氏名, 職員: (state.options && state.options.職員) || [] }; };
   }
 
   // ---------- 見本モード: GAS の addVisitRecord と同じ決まりで確かめる ----------
@@ -121,10 +127,23 @@
   }
 
   // ---------- 画面 ----------
+  // 職員の名前と同行者の一覧（visitMe）。一度読んだら画面を開き直しても使い回す
+  var who = null;
   function viewVisit() {
     if (!K.needClient()) return;
+    if (K.RO && !K.VISIT) { location.replace('#user'); return; }
+    if (who) return draw();
+    app.innerHTML = '<div class="cl-loading" role="status"><p class="cl-loading-t"><span class="cl-spin" aria-hidden="true"></span>看護記録の準備中...</p></div>';
+    var g = I.gen;
+    api('visitMe', {}).then(function (r) { who = r || {}; if (g === I.gen) draw(); }).catch(function (e) {
+      if (g !== I.gen) return;
+      app.innerHTML = K.shell('看護記録', '', '#user', K.failHtml(e) + '<button type="button" class="cl-go" id="v-retry">もう一度読み込む</button>');
+      document.getElementById('v-retry').addEventListener('click', viewVisit);
+    });
+  }
+  function draw() {
     var cur = K.cur(), c = cur.card || {};
-    if (K.RO) { location.replace('#user'); return; }
+    var myName = who.氏名 || (state.me && state.me.氏名) || '';
     var dkey = 'ippo.visit.draft.' + cur.id, pkey = 'ippo.visit.proc.' + cur.id;
     var d = null;
     try { d = JSON.parse(sessionStorage.getItem(dkey) || 'null'); } catch (_) {}
@@ -173,10 +192,10 @@
       return '<label class="vs-psy">' + esc(k) + '<textarea id="v-psy' + i + '" class="cl-input vs-short" rows="2">' + esc(psy[k] || '') + '</textarea></label>';
     }).join('') + field('GAF（月のはじめの訪問だけ）', num('GAF', d.GAF, '点', false));
 
-    // 同行した人: options.職員（職員の名前の一覧）から2人まで選ぶ（カイポケも職員名は3人まで）。一覧が無いときは文字で入れる
+    // 同行した人: visitMe の 職員（職員シートで ○ の人）から2人まで選ぶ（カイポケも職員名は3人まで）。一覧が無いときは文字で入れる
     function partnerHtml(sel) {
-      var me = (state.me && state.me.氏名) || '';
-      var staff = ((state.options && state.options.職員) || []).filter(function (n) { return n && n !== me; });
+      var me = myName;
+      var staff = (who.職員 || []).filter(function (n) { return n && n !== me; });
       if (!staff.length) return '<input id="v-同行者" class="cl-input" autocomplete="off" placeholder="名前（2人なら、で区切る）" value="' + esc(sel.join('、')) + '">';
       return '<div class="vs-pair">' + [0, 1].map(function (i) {
         var cur = sel[i] || '', list = cur && staff.indexOf(cur) < 0 ? [cur].concat(staff) : staff;
@@ -198,7 +217,7 @@
         '</div>' +
         field('サービス内容', chipsOf('svc', ['医療保険', '保険外'], [svc], false, 'サービス内容') + chipsOf('psy', ['精神科'], isPsy ? ['精神科'] : [], false), 'vs-row') +
         field('緊急訪問', chipsOf('emg', ['緊急訪問'], d.緊急訪問 ? ['緊急訪問'] : [], false), 'vs-row') +
-        field('職員', '<p class="vs-me">' + esc((state.me && state.me.氏名) || '') + '</p>', 'vs-row') +
+        field('職員', '<p class="vs-me">' + esc(myName) + '</p>', 'vs-row') +
         field('同行した人（いれば）', partnerHtml(d.同行者 || []), 'vs-row')
       ) +
       card('バイタル', 'VITALS', '<div class="vs-grid">' + vitalsHtml + '</div>') +
@@ -299,7 +318,7 @@
       return {
         利用者ID: cur.id, 訪問日: val('訪問日'), 開始: val('開始'), 終了: val('終了'),
         緊急訪問: !!K.readChips(form, 'emg').length, サービス内容: one(form, 'svc'), 精神科: psyOn,
-        職員名: (state.me && state.me.氏名) || '',
+        職員名: myName, 利用者名: c.氏名 || '',
         同行者: $('同行者') ? val('同行者').split(/[、,，]+/).map(function (n) { return n.trim(); }).filter(Boolean)
           : [val('同行0'), val('同行1')].filter(function (n, i, a) { return n && a.indexOf(n) === i; }),
         バイタル: vit,
@@ -434,7 +453,7 @@
       photos.forEach(function (p) {
         chain = chain.then(function () {
           if (p.id) return;
-          return api('uploadAttachment', { ファイル: p.url }).then(function (r) {
+          return api('uploadVisitPhoto', { ファイル: p.url, 利用者ID: cur.id }).then(function (r) {
             if (!r || !r.添付ファイルID) throw new Error('写真を送れませんでした');
             p.id = r.添付ファイルID;
           });

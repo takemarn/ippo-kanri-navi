@@ -3,7 +3,7 @@
          規程の本文は閲覧前の確認が要るので、ここでは題と見出しだけ出し、「この規程を開く」で確認画面へ進む
          将来、文章で答える AI（有料の API）をつなぐときも、画面はこのままで GAS の askAi の中だけを変える
    views/portal.js（I.pickRule・setPortalFrom）と views/manual.js（I.openGuide）を先に読み込むこと
-   GAS とのやりとり: askAi（kiroku-app の docs/api.md「相談AI」） */
+   GAS とのやりとり: askAi（見本の返事（core.js の Demo・views/*-demo.js）の形「相談AI」） */
 (function () {
   'use strict';
   var I = window.IPPO, app = I.app, api = I.api, esc = I.esc;

@@ -5,7 +5,7 @@
    #rules-list  … 規程の一覧（題・施行日・対象の札）
    #rule-read   … 閲覧前のご確認（取り扱いの注意＋氏名＋確認チェック）→ 本文（目次・名前と日時の透かし）
    #org         … 組織図「あなたはどこ？」（職種ごとの上長・相談先）と「困ったときは、ここへ」
-   GAS とのやりとり: portal / openRule / orgChart（kiroku-app の docs/api.md「相談AI」） */
+   GAS とのやりとり: portal / openRule / orgChart（見本の返事（core.js の Demo・views/*-demo.js）の形「相談AI」） */
 (function () {
   'use strict';
   var I = window.IPPO, app = I.app, api = I.api, esc = I.esc;
