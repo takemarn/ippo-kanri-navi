@@ -1,8 +1,5 @@
 /* 訪問看護記録（#user-visit、views/visit.js）。土台は css/clients.css の cl-*。ここは記録書Ⅱの入力欄の並びだけ */
 
-/* 利用者操作の「訪問看護記録」ボタンは2列の下に横いっぱい */
-.cl-wt-wide { grid-column: 1 / -1; min-height: 72px; }
-
 .vs-form[hidden], .vs-form [hidden] { display: none !important; }
 .vs-card { display: flex; flex-direction: column; gap: 10px; }
 .vs-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 10px; }

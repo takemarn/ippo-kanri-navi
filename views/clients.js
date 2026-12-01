@@ -62,7 +62,7 @@
   var EN = {
     利用者管理: 'CLIENTS', 利用者検索結果: 'SEARCH RESULTS', 利用者操作: 'CLIENT MENU', 情報閲覧: 'OVERVIEW',
     看護記録: 'NURSING RECORD', 介護記録: 'CARE RECORD', 施設記録: 'FACILITY RECORD', 往診: 'HOME VISIT',
-    記録一覧: 'RECORDS', 訪問看護記録: 'VISIT RECORD', 記録検索結果: 'RECORD SEARCH', 利用者の新規登録: 'NEW CLIENT', 利用者データ修正: 'EDIT DATA', 登録内容を直す: 'EDIT DATA', 写真登録: 'PHOTO'
+    記録一覧: 'RECORDS', 記録検索結果: 'RECORD SEARCH', 利用者の新規登録: 'NEW CLIENT', 利用者データ修正: 'EDIT DATA', 登録内容を直す: 'EDIT DATA', 写真登録: 'PHOTO'
   };
   // ページの外枠: 英字の小見出し・見出し・説明・右上の「戻る」
   function shell(title, sub, back, inner) {
@@ -372,12 +372,12 @@
       clientCard(cur.card) +
       lab('記録を書く', 'WRITE', true, 'h2') +
       '<div class="cl-wgrid">' + WRITE_KINDS.map(function (k) {
+        // 看護記録はカイポケの看護記録書Ⅱと同じ項目の画面（views/visit.js の #user-visit）へ
+        if (k === '看護記録') return '<a class="cl-wt k-vn" href="#user-visit"><span class="cl-wt-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></span>' +
+          '<b>看護記録</b><span>バイタル・観察・ケア・写真</span></a>';
         return '<a class="cl-wt ' + KIND_CLASS[k] + '" href="#user-write" data-kind="' + esc(k) + '"><span class="cl-wt-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></span>' +
           '<b>' + esc(k) + '</b><span>' + esc(WRITE_NOTE[k]) + '</span></a>';
       }).join('') +
-      // 訪問看護の記録（カイポケの看護記録書Ⅱと同じ項目）。views/visit.js の #user-visit
-      '<a class="cl-wt cl-wt-wide k-vn" href="#user-visit"><span class="cl-wt-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 21s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.6-7 10-7 10z"/><path d="M8 12h2l1-2 2 4 1-2h2"/></svg></span>' +
-        '<b>訪問看護記録</b><span>記録書Ⅱ（バイタル・観察・ケア・写真）</span></a>' +
       '</div>' +
       lab('見る', 'VIEW', true, 'h2') +
       '<div class="cl-ops">' + views.map(function (o) {

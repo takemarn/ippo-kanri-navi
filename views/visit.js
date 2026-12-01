@@ -1,5 +1,5 @@
 /* 訪問看護記録の画面（#user-visit）。カイポケの「看護記録書Ⅱ」と同じ項目を、スマホで入れやすい形にしたもの
-   入口: 利用者操作（#user）の「訪問看護記録」。利用者の選び方・見た目は views/clients.js と同じ（I.clientsKit を使う）
+   入口: 利用者操作（#user）の「看護記録」（前の自由記述の看護記録と入れ替えた）。利用者の選び方・見た目は views/clients.js と同じ（I.clientsKit を使う）
    並び: 訪問（日付・時間・緊急・サービス・同行）→ バイタル → 観察 → ケア（たたむ）→ 観察記録 → 精神科（精神科のときだけ）→ 写真
      どの欄を出すかは「個別帳票の入力項目」の表で決めたとおり。訪問日・職員名・サービス内容は自動で入れ、直すこともできる。
      出さないと決めたもの: リハビリ・服薬セッティング（薬局がする）。音声入力ボタンは付けない（決めごと）
@@ -172,7 +172,7 @@
     }).join('') + field('GAF（月のはじめの訪問だけ）', num('GAF', d.GAF, '点', false));
 
     var cardHtml = K.clientCard(c);
-    app.innerHTML = K.shell('訪問看護記録', 'カイポケの看護記録書Ⅱと同じ項目です。測っていない欄は空のままで大丈夫です。' + (restored ? '' : '書きかけは自動で残ります。'), '#user',
+    app.innerHTML = K.shell('看護記録', 'カイポケの看護記録書Ⅱと同じ項目です。測っていない欄は空のままで大丈夫です。' + (restored ? '' : '書きかけは自動で残ります。'), '#user',
       cardHtml +
       (restored ? '<p class="cl-warn vs-restored">書きかけを戻しました。<button type="button" class="cl-mini" id="v-clear">消して書き直す</button></p>' : '') +
       '<form id="v-form" class="cl-form vs-form" novalidate>' +
@@ -423,12 +423,12 @@
         clearTimeout(saveT); try { sessionStorage.removeItem(dkey); } catch (_) {}
         // 使った処置を覚えて、次からこの方の「前に使った処置」に出す
         if (x.ケア.医療の実施.length) store(pkey, PROC.filter(function (p) { return usedProc.indexOf(p) >= 0 || x.ケア.医療の実施.indexOf(p) >= 0; }));
-        toast('訪問看護記録を登録しました');
+        toast('看護記録を登録しました');
         if (g !== I.gen) return;
         try { if (history.state && history.state.ippoStep === 'confirm') history.replaceState({ ippoStep: 'done' }, ''); } catch (_) {}
         $('after').innerHTML =
           '<section class="cl-card vs-done"><svg class="vs-done-ic" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21"/><path d="M14 24.5l7 7 13-14"/></svg>' +
-          '<h2>訪問看護記録を登録しました</h2><p>' + esc((cur.card && cur.card.氏名) || '') + '　' + esc(fmtDate(x.訪問日)) + '　' + esc(x.開始 + '〜' + x.終了) + '</p>' +
+          '<h2>看護記録を登録しました</h2><p>' + esc((cur.card && cur.card.氏名) || '') + '　' + esc(fmtDate(x.訪問日)) + '　' + esc(x.開始 + '〜' + x.終了) + '</p>' +
           '<p class="cl-desc">カイポケの看護記録書Ⅱには、あとで自動で入ります。' + (res && res.記録ID ? '（記録番号 ' + esc(res.記録ID) + '）' : '') + '</p></section>' +
           '<a class="cl-go" href="#user">利用者操作に戻る</a>';
         window.scrollTo(0, 0);
