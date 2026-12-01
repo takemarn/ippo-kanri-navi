@@ -7,5 +7,5 @@ window.IPPO_CONFIG = {
   API_URL: '',
   // 利用者一覧だけ本物にするときの、見るだけの GAS（gas/clients-readonly）の URL。
   // API_URL が空でもこれが入っていれば、LINE でログインして利用者一覧だけ管理シートから読む（ほかの画面は見本のまま）
-  CLIENTS_API_URL: ''
+  CLIENTS_API_URL: 'https://script.google.com/macros/s/AKfycbxKzF3HP9rSCL6pPe7JB-UJ8AdrF7W7tIdiuuiftZ7kyK4ztWDBnQwfLOxhncRsgWz9/exec'
 };
