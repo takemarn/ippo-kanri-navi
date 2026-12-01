@@ -59,6 +59,7 @@
 | — | 承認待ち一覧 | `#approvals` | `views/approvals.js` | 各メニューの最下段から。承認者・管理者だけ。件数のまとめ → 承認者ごと → 申請カード（承認は確認つき、差戻しは理由必須）。管理者だけ「削除」（理由必須で `deleteRequest`） |
 | 3 | タスク管理 | `#task` → `#task-office` | `views/task.js`（見た目は `css/expense.css` の `exp-*`・`tk-*`） | 施設→本部事務の依頼。タスクを選ぶまで日程から下は使えない。日程は「1日」か「期間」かをタスクごとに決める（`dateMode`） |
 | 4 | 利用者一覧 | `#users` `#user` `#user-*` `#users-result` `#records-result` | `views/clients.js`・`clients-demo.js` | 自分が見られる施設（`me.見られる施設`）の利用者だけ。情報閲覧・記録・記録一覧・写真・データ修正（登録・修正は申請になり、承認で反映） |
+| — | 報告書の下書き | `#user-report` | `views/report.js`（見た目は `css/visit.css` の `rp-*`） | 利用者操作の「報告書の下書き」から。月を選ぶと、その月の看護記録（`visitMonth`）からバイタルの範囲の1行（カイポケの報告書と同じ書き方）と日付ごとの観察記録を下書きにし、コピーしてカイポケに貼る |
 | — | 看護記録 | `#user-visit` | `views/visit.js`（見た目は `css/visit.css`） | 利用者操作の「看護記録」から（前の自由記述の看護記録と入れ替え）。カイポケの看護記録書Ⅱと同じ項目（バイタル・観察・ケア・観察記録・精神科・写真）。医療の実施は、その利用者で前に使った処置を先に出す。利用者一覧だけ本物のとき（見るだけ）は出さない |
 | 5 | シフト管理 | `#shift` `#shift-submit` `#shift-view` `#shift-make` | `views/shift.js`・`shift-demo.js` | 提出（希望を4つのボタンで）・確認（確定した勤務）・作成（承認者・管理者。必要人数と比べて足りない日を赤、施設が2つ以上なら施設タブ、確定と取消） |
 | 6 | 相談AI | `#portal` `#rules` `#rules-list` `#rule-read` `#org` `#manual` `#manual-urgent` `#manual-guide` `#parking` `#ai` | `views/portal.js` `manual.js` `parking.js` `ai.js`・`portal-demo.js` | 読み込む順は portal-demo → portal → manual → parking → ai（manual・parking は portal.js の `I.portalTools` を使う）。`portal.js` が `menu.js` の `#portal` を上書きする。規程・マニュアルの見本の文はすべて新しく書いたもの |
@@ -79,6 +80,7 @@
 | `visitMe` | `{}` | `{ 氏名, 職員: [名前] }`（LINE のログインから本人の名前。職員は同行者のプルダウン） | 看護記録 |
 | `uploadVisitPhoto` | `{ ファイル: 'data:image/jpeg;base64,…', 利用者ID }` | `{ 添付ファイルID }` | 看護記録の写真 |
 | `addVisitRecord` | 下の「看護記録の形」 | `{ 記録ID }` | 看護記録 |
+| `visitMonth` | `{ 利用者ID, 年月: 'YYYY-MM' }` | `{ 一覧: [{ 訪問日, 開始, 終了, 職員名, 体温, 血圧高, 血圧低, 脈拍, SpO2, 呼吸, 血糖値, 体重, 〇〇測定不可, 観察記録 }] }` | 報告書の下書き |
 
 ### 看護記録の形（`addVisitRecord`）。受け取るのは `gas/visit-records`
 

@@ -64,7 +64,7 @@
   var EN = {
     利用者管理: 'CLIENTS', 利用者検索結果: 'SEARCH RESULTS', 利用者操作: 'CLIENT MENU', 情報閲覧: 'OVERVIEW',
     看護記録: 'NURSING RECORD', 介護記録: 'CARE RECORD', 施設記録: 'FACILITY RECORD', 往診: 'HOME VISIT',
-    記録一覧: 'RECORDS', 記録検索結果: 'RECORD SEARCH', 利用者の新規登録: 'NEW CLIENT', 利用者データ修正: 'EDIT DATA', 登録内容を直す: 'EDIT DATA', 写真登録: 'PHOTO'
+    記録一覧: 'RECORDS', 報告書の下書き: 'REPORT DRAFT', 記録検索結果: 'RECORD SEARCH', 利用者の新規登録: 'NEW CLIENT', 利用者データ修正: 'EDIT DATA', 登録内容を直す: 'EDIT DATA', 写真登録: 'PHOTO'
   };
   // ページの外枠: 英字の小見出し・見出し・説明・右上の「戻る」
   function shell(title, sub, back, inner) {
@@ -360,7 +360,8 @@
     // 夜勤で片手でも押しやすいよう、記録を書く4つは大きめの2列のボタンにして、スクロールせずに届く位置に置く
     var views = [
       ['OVERVIEW', '情報閲覧', '住所・保険・緊急連絡先などを見る', '#user-info'],
-      ['RECORDS', '過去の記録', 'これまでの記録を新しい順に見る', '#user-records']
+      ['RECORDS', '過去の記録', 'これまでの記録を新しい順に見る', '#user-records'],
+      ['REPORT', '報告書の下書き', 'その月の看護記録から、報告書の病状の経過を作る', '#user-report']
     ];
     var WRITE_NOTE = { 看護記録: 'バイタル・処置など', 介護記録: '食事・入浴・排せつなど', 施設記録: '居室・設備のこと', 往診: '医師の診察のこと' };
     if (RO) {
@@ -371,7 +372,8 @@
         lab('見る', 'VIEW', true, 'h2') +
         '<div class="cl-ops"><a class="cl-op k-view" href="#user-info"><small aria-hidden="true">OVERVIEW</small><b>情報閲覧</b><span>部屋番号・介護度・入居日などを見る</span>' +
         '<i class="cl-op-go" aria-hidden="true"></i></a>' +
-        (VISIT ? '<a class="cl-op k-view" href="#user-records"><small aria-hidden="true">RECORDS</small><b>過去の記録</b><span>これまでの看護記録を新しい順に見る</span><i class="cl-op-go" aria-hidden="true"></i></a>' : '') +
+        (VISIT ? '<a class="cl-op k-view" href="#user-records"><small aria-hidden="true">RECORDS</small><b>過去の記録</b><span>これまでの看護記録を新しい順に見る</span><i class="cl-op-go" aria-hidden="true"></i></a>' +
+          '<a class="cl-op k-view" href="#user-report"><small aria-hidden="true">REPORT</small><b>報告書の下書き</b><span>その月の看護記録から、報告書の病状の経過を作る</span><i class="cl-op-go" aria-hidden="true"></i></a>' : '') +
         '</div>');
       fillPhotos();
       return;

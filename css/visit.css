@@ -70,3 +70,12 @@ a.cl-go { display: flex; align-items: center; justify-content: center; text-deco
 /* はじめての方（名前を入れて申請） */
 .vs-join .vs-join-t { margin-top: 0; }
 .vs-join .cl-go { margin-top: 4px; }
+
+/* 報告書の下書き（views/report.js） */
+.rp-month { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rp-month b { font-size: 16px; }
+.rp-month .cl-mini:disabled { opacity: .4; }
+.rp-count { margin: 0; font-size: 13px; }
+.rp-count b { font-size: 26px; margin-right: 2px; }
+.rp-days { margin: 0; font-size: 13px; color: #444b57; line-height: 1.7; }
+textarea.rp-text { min-height: 260px; font-size: 15px; line-height: 1.7; }

@@ -23,6 +23,7 @@
  *    addVisitRecord   README「看護記録の形」 → { 記録ID }
  *    clientRecords    { 利用者ID, 開始日?, 終了日?, 単日?, 文字? } → { 一覧 }（過去の記録）
  *    searchRecords    { 種別?, 開始日?, 終了日?, 単日? } → { 一覧 }（記録検索）
+ *    visitMonth       { 利用者ID, 年月: 'YYYY-MM' } → { 一覧: [訪問日・時間・職員・バイタル・観察記録] }（報告書の下書き）
  */
 var DEFAULT_CHANNEL = '2012837301'; // config.js の LIFF_ID のハイフンの前（画面から見えてよい値）
 var P = PropertiesService.getScriptProperties();
@@ -41,8 +42,9 @@ var COLS = [
   ['利用者ID', function (d) { return d.利用者ID; }],
   ['利用者名', function (d) { return d.利用者名; }],
   ['訪問日', function (d) { return d.訪問日; }],
-  ['開始', function (d) { return d.開始; }],
-  ['終了', function (d) { return d.終了; }],
+  // 時刻は時刻の値にすると古い日付の時差で数十分ずれることがあるので、文字のまま残す
+  ['開始', function (d) { return d.開始 ? "'" + d.開始 : ''; }],
+  ['終了', function (d) { return d.終了 ? "'" + d.終了 : ''; }],
   ['緊急訪問', function (d) { return mark_(d.緊急訪問); }],
   ['サービス内容', function (d) { return d.サービス内容; }],
   ['精神科', function (d) { return mark_(d.精神科); }],
@@ -78,6 +80,7 @@ function doPost(e) {
       case 'addVisitRecord': return ok_(addRecord_(data, me));
       case 'clientRecords': return ok_({ 一覧: records_(data, String(data.利用者ID || '')) });
       case 'searchRecords': return ok_({ 一覧: records_(data, null) });
+      case 'visitMonth': return ok_({ 一覧: month_(data) });
       default: throw fail_(400, 'この操作は、まだこのアプリではできません');
     }
   } catch (err) {
@@ -229,6 +232,34 @@ function records_(q, clientId) {
       種別: '看護記録', 記録日: day, 記録担当者: who, 記録者職員ID: '', メモ: memo, 更新日時: timeStr_(at(row, '登録日時')) });
   }
   return out.sort(function (a, b) { return (b.記録日 + b.更新日時).localeCompare(a.記録日 + a.更新日時); }).slice(0, 300);
+}
+
+// ---------- 報告書の下書き（ひと月分のバイタルと観察記録） ----------
+var MONTH_COLS = ['訪問日', '開始', '終了', '職員名', '体温', '血圧高', '血圧低', '血圧測定不可', '脈拍', '脈拍測定不可', 'SpO2', 'SpO2測定不可',
+  '呼吸', '呼吸測定不可', '血糖値', '血糖値測定不可', '体重', '観察記録'];
+function month_(q) {
+  var id = String(q.利用者ID || ''), ym = String(q.年月 || '');
+  if (!id || !/^\d{4}-\d{2}$/.test(ym)) throw fail_(400, '利用者と月を選んでください');
+  var sh = SpreadsheetApp.getActive().getSheetByName(REC_SHEET);
+  if (!sh || sh.getLastRow() < 2) return [];
+  var rg = sh.getDataRange(), v = rg.getValues(), shown = rg.getDisplayValues(), head = v[0].map(String), out = [];
+  for (var r = 1; r < v.length; r++) {
+    var row = v[r];
+    if (String(row[head.indexOf('利用者ID')]) !== id) continue;
+    var day = dayStr_(row[head.indexOf('訪問日')]);
+    if (day.slice(0, 7) !== ym) continue;
+    var o = {};
+    MONTH_COLS.forEach(function (k) {
+      var i = head.indexOf(k), x = i < 0 ? '' : row[i];
+      if (k === '訪問日') x = day;
+      else if (k === '開始' || k === '終了') x = i < 0 ? '' : String(shown[r][i] || '').slice(0, 5);
+      else if (/測定不可$/.test(k)) x = String(x) === '○';
+      else if (typeof x !== 'number') x = String(x == null ? '' : x);
+      o[k] = x;
+    });
+    out.push(o);
+  }
+  return out.sort(function (a, b) { return (a.訪問日 + a.開始).localeCompare(b.訪問日 + b.開始); });
 }
 
 // ---------- 写真（Google ドライブ。このスクリプトが作ったフォルダとファイルだけ） ----------
