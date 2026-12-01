@@ -10,7 +10,8 @@
   var VISIT_ACTIONS = ['visitMe', 'addVisitRecord', 'uploadVisitPhoto', 'clientRecords', 'searchRecords'];
   var LIVE = DEMO && !!(CFG.LIFF_ID && (CFG.CLIENTS_API_URL || CFG.VISIT_API_URL));
   var LIVE_ACTIONS = ['searchClients', 'clientInfo', 'clientPhoto', 'clientRecords', 'searchRecords',
-    'addRecord', 'deleteRecord', 'requestClientChange', 'uploadClientPhoto'];
+    'addRecord', 'deleteRecord', 'requestClientChange', 'uploadClientPhoto',
+    'whoami', 'staffList', 'staffApprove', 'staffReject', 'staffUpdate', 'staffRemove'];
   var state = { idToken: null, me: null, options: null };
   var app = document.getElementById('app');
 

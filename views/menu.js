@@ -1,6 +1,7 @@
 /* menu の画面
-   #menu   … 入口（ホーム）。あいさつ → 今やること（承認待ち・差戻し・結果待ち）→ リッチメニューと同じ6タイル → よく使う近道。
-             LINE のリッチメニューを使わずブラウザで開いたとき用でもあるので、6タイルはリッチメニュー画像と同じ絵・並び。
+   #menu   … 入口（ホーム）。あいさつ → 今やること（承認待ち・差戻し・結果待ち）→ 6タイル → よく使う近道。
+             6タイルはリッチメニュー画像と同じ絵・並び。ただし左上の「ホーム」の場所には「相談AI」を出す
+             （相談AI はリッチメニューに無く、ここから入る。ブラウザで開いたときもここから全部に行ける）。
    #status … 申請状況のメニュー
    各メニュー画面（#apply #status #task #shift #portal）の見出し（絵＋名前）も、ここの IPPO.menuHead が作る（core.js の subMenu が呼ぶ）。
    ほかのタイルの画面: #shift は views/shift.js、#users は views/clients.js、#task は views/task.js、#portal は views/portal.js
@@ -93,9 +94,14 @@
     });
   }
 
-  // 6タイル（リッチメニューと同じ 3列×2段）
+  // 6タイル（リッチメニューと同じ 3列×2段。「ホーム」の場所は「相談AI」）
+  function homeTiles() {
+    var ai = tileOf('portal');
+    return TILES.filter(function (t) { return t.rich; }).map(function (t) { return t.hash === 'menu' && ai ? ai : t; })
+      .filter(function (t) { return t.hash !== 'menu'; });
+  }
   function tiles() {
-    return '<nav class="hm-tiles" aria-label="メニュー">' + TILES.map(function (t) {
+    return '<nav class="hm-tiles" aria-label="メニュー">' + homeTiles().map(function (t) {
       return '<a class="hm-tile" href="#' + t.hash + '" style="--tint:' + t.tint + ';--tc:' + t.color + ';--badge:' + t.badge + '">' +
         '<span class="hm-tile-bg" aria-hidden="true"></span>' + art(t, 'hm-art') +
         '<b>' + esc(t.label) + '</b>' +
@@ -122,12 +128,14 @@
 
   function viewMenu() {
     app.innerHTML = hero() +
+      '<div id="hm-live"></div>' +
       '<div id="hm-todo">' + todoBox('<div class="loading" role="status">読み込み中...</div>') + '</div>' +
       '<h2 class="hm-sec">メニュー<small aria-hidden="true">MENU</small></h2>' + tiles() +
-      '<p class="hm-note">LINE のトーク画面の下にあるメニューと同じ並びです。</p>' +
+      '<p class="hm-note">LINE のトーク画面の下のメニューと同じ並びです（左上だけ、ホームの代わりに相談AI）。</p>' +
       quick() +
       '<footer class="hm-foot"><img src="img/logo.png" alt="" width="20" height="20" onerror="this.remove()">株式会社IPPO</footer>';
     loadTodo();
+    if (I.liveHome) I.liveHome(document.getElementById('hm-live')); // 利用者一覧が本物のとき: 許可待ちのお知らせ（views/staff.js）
   }
 
   // ---------- 各メニュー画面の見出し（core.js の subMenu から呼ばれる） ----------

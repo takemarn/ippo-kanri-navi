@@ -16,6 +16,45 @@
       },
       "action": {
         "type": "uri",
+        "label": "ホーム",
+        "uri": "https://liff.line.me/2012837301-x3JBZNQj#menu"
+      }
+    },
+    {
+      "bounds": {
+        "x": 833,
+        "y": 0,
+        "width": 834,
+        "height": 843
+      },
+      "action": {
+        "type": "uri",
+        "label": "利用者一覧",
+        "uri": "https://liff.line.me/2012837301-x3JBZNQj#users"
+      }
+    },
+    {
+      "bounds": {
+        "x": 1667,
+        "y": 0,
+        "width": 833,
+        "height": 843
+      },
+      "action": {
+        "type": "uri",
+        "label": "シフト管理",
+        "uri": "https://liff.line.me/2012837301-x3JBZNQj#shift"
+      }
+    },
+    {
+      "bounds": {
+        "x": 0,
+        "y": 843,
+        "width": 833,
+        "height": 843
+      },
+      "action": {
+        "type": "uri",
         "label": "経費勤怠申請",
         "uri": "https://liff.line.me/2012837301-x3JBZNQj#apply"
       }
@@ -23,7 +62,7 @@
     {
       "bounds": {
         "x": 833,
-        "y": 0,
+        "y": 843,
         "width": 834,
         "height": 843
       },
@@ -36,7 +75,7 @@
     {
       "bounds": {
         "x": 1667,
-        "y": 0,
+        "y": 843,
         "width": 833,
         "height": 843
       },
@@ -44,45 +83,6 @@
         "type": "uri",
         "label": "タスク管理",
         "uri": "https://liff.line.me/2012837301-x3JBZNQj#task"
-      }
-    },
-    {
-      "bounds": {
-        "x": 0,
-        "y": 843,
-        "width": 833,
-        "height": 843
-      },
-      "action": {
-        "type": "uri",
-        "label": "利用者一覧",
-        "uri": "https://liff.line.me/2012837301-x3JBZNQj#users"
-      }
-    },
-    {
-      "bounds": {
-        "x": 833,
-        "y": 843,
-        "width": 834,
-        "height": 843
-      },
-      "action": {
-        "type": "uri",
-        "label": "シフト管理",
-        "uri": "https://liff.line.me/2012837301-x3JBZNQj#shift"
-      }
-    },
-    {
-      "bounds": {
-        "x": 1667,
-        "y": 843,
-        "width": 833,
-        "height": 843
-      },
-      "action": {
-        "type": "uri",
-        "label": "相談AI",
-        "uri": "https://liff.line.me/2012837301-x3JBZNQj#portal"
       }
     }
   ]

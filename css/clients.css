@@ -255,6 +255,7 @@ h2.cl-label { font-size: 13px; }
 }
 .cl-st::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .cl-st.live { color: #157a3a; background: #e3f5e8; }
+.cl-st.plan { color: #1f5fb4; background: #e3eefd; }
 .cl-st.hosp { color: #a45a00; background: #fff0db; }
 .cl-st.out { color: #5b6470; background: #eef1f5; }
 .cl-st.none { color: #6e7782; background: #fff; border: 1px dashed #c9cfd9; }
@@ -262,6 +263,7 @@ h2.cl-label { font-size: 13px; }
 [data-chips="st"] .cl-chip { padding: 0 9px; }
 [data-chips="st"] .cl-chip::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 4px; vertical-align: 1px; background: #9aa2ad; }
 [data-chips="st"] .cl-chip[data-v="居住中"]::before { background: #1f9a4b; }
+[data-chips="st"] .cl-chip[data-v="入居予定"]::before { background: #2f7bd6; }
 [data-chips="st"] .cl-chip[data-v="入院中"]::before { background: #e08a00; }
 [data-chips="st"] .cl-chip[data-v="登録なし"]::before { background: #fff; border: 1px dashed #9aa2ad; width: 5px; height: 5px; }
 .cl-chip.on { box-shadow: inset 0 0 0 1px var(--cl-chip-on-line), 0 1px 3px rgba(60, 90, 140, .1); }
@@ -530,3 +532,50 @@ h2.cl-label { font-size: 15px; color: #2f2a7a; }
 .cl-form label .opt, .cl-lab .opt { color: var(--cl-sub-ink); }
 /* 「写真なし」が「写真な／し」と1文字だけ落ちないよう、言葉の途中で折り返さない（文字を大きくした端末でも収まる幅） */
 .cl-photo.none, .cl-photo i { word-break: keep-all; padding: 2px; }
+
+/* ---------- 職員の許可（views/staff.js） ---------- */
+.sf-note {
+  display: flex; flex-direction: column; gap: 4px; margin: 0 0 14px; padding: 12px 14px; border-radius: 14px;
+  background: #fff; box-shadow: var(--cl-card-shadow); border-left: 5px solid var(--tone, #e8901f); color: #333; text-decoration: none;
+}
+.sf-note b { font-size: 14px; color: var(--tone-fg, #a0520a); }
+.sf-note span { font-size: 12px; color: #555; line-height: 1.6; }
+.sf-note.wait { --tone: #2f7bd6; --tone-fg: #1f5fb4; }
+.sf-note.ask:active { background: #f2f5fa; }
+.sf-h { font-size: 15px; margin: 4px 4px 0; text-align: left; }
+.sf-h small { font-size: 12px; color: #666; font-weight: 700; margin-left: 4px; }
+.sf-none { font-size: 12px; color: #555; line-height: 1.6; padding: 0 4px; }
+#sf-body { display: flex; flex-direction: column; gap: 10px; }
+.sf-who { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.sf-who > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.sf-who b { font-size: 15px; overflow-wrap: anywhere; }
+.sf-who small { font-size: 11px; color: #666; }
+.sf-face {
+  flex: none; width: 48px; height: 48px; border-radius: 50%; background: #e6e3fb; color: #4338ca; position: relative; overflow: hidden;
+  display: flex; align-items: center; justify-content: center; font-size: 18px;
+}
+.sf-face img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.sf-pick { display: flex; flex-direction: column; gap: 8px; }
+.sf-q { font-size: 12px; font-weight: 800; color: var(--cl-label); }
+.sf-small { font-size: 11px; color: #666; line-height: 1.5; }
+.sf-check {
+  display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0; border: 0; background: none; box-shadow: none;
+  font-size: 12px; font-weight: 700; color: #333; text-align: left;
+}
+.sf-check i { flex: none; width: 20px; height: 20px; border-radius: 6px; border: 2px solid #b8bfcc; background: #fff; }
+.sf-check.on i { background: var(--cl-go-from); border-color: var(--cl-go-from); box-shadow: inset 0 0 0 3px #fff; }
+.sf-btns { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; }
+.sf-btns .cl-go, .sf-btns .cl-clear { min-height: 44px; }
+.sf-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.sf-tag { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #eef2f7; color: #444; }
+.sf-tag.appr { background: #e2f4ea; color: #1f6e48; }
+.sf-tag.own { background: #e6e3fb; color: #2c2580; }
+.sf-link, .sf-remove {
+  align-self: flex-start; min-height: 36px; padding: 0 4px; border: 0; background: none; box-shadow: none;
+  font-size: 12px; font-weight: 700; color: #2f5fe0; text-decoration: underline;
+}
+.sf-remove { color: #b0202f; }
+.sf-remove.sure { background: #fdecee; border-radius: 10px; padding: 0 10px; text-decoration: none; }
+.sf-check { width: 100%; justify-content: flex-start; min-height: 40px; }
+a.cl-clear { text-decoration: none; gap: 8px; }
+a.cl-clear .badge { flex: none; }
