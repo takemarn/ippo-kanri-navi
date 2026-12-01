@@ -7,7 +7,7 @@
   // 利用者一覧だけ本物: 見本モードのまま、利用者の action だけ見るだけの GAS（CLIENTS_API_URL）に送る。LINE のログインはする
   // 看護記録だけ本物: VISIT_API_URL（gas/visit-records）が入っていれば、看護記録の登録・写真・記録一覧はそこへ送る
   var VISIT = DEMO && !!(CFG.LIFF_ID && CFG.VISIT_API_URL);
-  var VISIT_ACTIONS = ['visitMe', 'visitJoin', 'visitMonth', 'addVisitRecord', 'addRecord', 'uploadVisitPhoto', 'clientRecords', 'searchRecords'];
+  var VISIT_ACTIONS = ['visitMe', 'visitJoin', 'visitMonth', 'addVisitRecord', 'addRecord', 'addNoteRecord', 'uploadVisitPhoto', 'clientRecords', 'searchRecords'];
   var LIVE = DEMO && !!(CFG.LIFF_ID && (CFG.CLIENTS_API_URL || CFG.VISIT_API_URL));
   var LIVE_ACTIONS = ['searchClients', 'clientInfo', 'clientPhoto', 'clientRecords', 'searchRecords',
     'addRecord', 'deleteRecord', 'requestClientChange', 'uploadClientPhoto',
