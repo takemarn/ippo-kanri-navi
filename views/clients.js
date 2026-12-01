@@ -16,6 +16,9 @@
   var I = window.IPPO, app = I.app, state = I.state, api = I.api, esc = I.esc, toast = I.toast;
 
   var STATUS = ['居住中', '入院中', '退居', '登録なし'];
+  // 利用者一覧だけ本物（管理シートを見るだけ）のときは、書く・申請する入口を出さない
+  var RO = !!I.CLIENTS_LIVE;
+  if (RO) STATUS = ['居住中', '退居'];
   var RECORD_KINDS = ['ヒヤリハット', '往診', '介護記録', '看護記録', '施設記録', '事故報告'];
   var WRITE_KINDS = ['看護記録', '介護記録', '施設記録', '往診'];
 
@@ -270,7 +273,7 @@
       sec('いまの状態', chips('st', STATUS, cur.q.ステータス, true, 'いまの状態'), '選ばなければ、すべての状態の方が出ます。', 'STATUS') +
       sec('施設', chips('fac', facilities(), cur.q.施設, true, '施設'), '', 'FACILITY') +
       '<button type="button" class="cl-go" id="cl-search"><svg class="cl-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>利用者を探す</button>' +
-      '<hr class="cl-hr">' +
+      (RO ? '<p class="cl-note">いまは管理シートの利用者の情報を見るだけです。記録を書く・探す、登録の申請は、まだ使えません。</p>' : '<hr class="cl-hr">' +
       lab('記録を探す', 'FIND RECORDS', true, 'h2') + '<p class="cl-desc cl-out">全員の記録の中から、種類や日付で探します（人を決めずに探すとき）。</p>' +
       sec('記録の種類', chips('rkind', RECORD_KINDS, cur.rq.種別, true, '記録の種類'), '選ばなければ、すべての種類が出ます。', 'TYPE') +
       sec('日付', dateRange(cur.rq), '1日だけ見るときは「この日だけ」に入れてください（開始日・終了日より優先）。', 'DATE') +
@@ -279,7 +282,7 @@
       '<button type="button" class="cl-go" id="cl-rsearch"><svg class="cl-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>記録を探す</button>' +
       '<hr class="cl-hr">' +
       '<div class="cl-card cl-newcard">' + lab('新しい利用者の登録', 'NEW') + '<p class="cl-desc">新しく入居される方を登録する申請です。承認されると、この一覧に出ます。</p>' +
-        '<button type="button" class="cl-clear" id="cl-new"><span aria-hidden="true" class="cl-plus">＋</span>新しい利用者を登録する</button></div>') + '</section>' +
+        '<button type="button" class="cl-clear" id="cl-new"><span aria-hidden="true" class="cl-plus">＋</span>新しい利用者を登録する</button></div>')) + '</section>' +
       I.backHtml('#menu', 'メニュー一覧に戻る');
     trackClicks(function (e) {
       onChipTap(e);
@@ -357,6 +360,14 @@
       ['RECORDS', '過去の記録', 'これまでの記録を新しい順に見る', '#user-records']
     ];
     var WRITE_NOTE = { 看護記録: 'バイタル・処置など', 介護記録: '食事・入浴・排せつなど', 施設記録: '居室・設備のこと', 往診: '医師の診察のこと' };
+    if (RO) {
+      app.innerHTML = shell('利用者操作', 'いまは情報を見るだけです。記録を書くのは、まだ使えません。', '#users-result',
+        clientCard(cur.card) + lab('見る', 'VIEW', true, 'h2') +
+        '<div class="cl-ops"><a class="cl-op k-view" href="#user-info"><small aria-hidden="true">OVERVIEW</small><b>情報閲覧</b><span>部屋番号・介護度・入居日などを見る</span>' +
+        '<i class="cl-op-go" aria-hidden="true"></i></a></div>');
+      fillPhotos();
+      return;
+    }
     app.innerHTML = shell('利用者操作', 'この方について、記録を書くか、情報を見るかを選んでください。', '#users-result',
       clientCard(cur.card) +
       lab('記録を書く', 'WRITE', true, 'h2') +

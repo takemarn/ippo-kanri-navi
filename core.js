@@ -4,6 +4,10 @@
 
   var CFG = window.IPPO_CONFIG || {};
   var DEMO = !CFG.LIFF_ID || !CFG.API_URL;
+  // 利用者一覧だけ本物: 見本モードのまま、利用者の action だけ見るだけの GAS（CLIENTS_API_URL）に送る。LINE のログインはする
+  var LIVE = DEMO && !!(CFG.LIFF_ID && CFG.CLIENTS_API_URL);
+  var LIVE_ACTIONS = ['searchClients', 'clientInfo', 'clientPhoto', 'clientRecords', 'searchRecords',
+    'addRecord', 'deleteRecord', 'requestClientChange', 'uploadClientPhoto'];
   var state = { idToken: null, me: null, options: null };
   var app = document.getElementById('app');
 
@@ -36,10 +40,14 @@
 
   // ---------- GAS とのやりとり ----------
   function api(action, data, retried) {
-    if (DEMO) return Demo.call(action, data || {});
+    var url = CFG.API_URL;
+    if (DEMO) {
+      if (!(LIVE && LIVE_ACTIONS.indexOf(action) >= 0)) return Demo.call(action, data || {});
+      url = CFG.CLIENTS_API_URL;
+    }
     var ctl = window.AbortController ? new AbortController() : null;
     var timer = ctl && setTimeout(function () { ctl.abort(); }, 60000); // GAS は順番待ち（最大20秒）＋処理があるので長めに
-    return fetch(CFG.API_URL, {
+    return fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ action: action, idToken: freshToken(), data: data || {} }),
@@ -63,7 +71,7 @@
   }
   // LINE の IDトークン。送る前には取り直さない（入力中に画面が読み直されないように）。期限切れは GAS の 401（reason: token）で知る
   function freshToken() {
-    if (DEMO || !window.liff) return state.idToken;
+    if ((DEMO && !LIVE) || !window.liff) return state.idToken;
     try { return liff.getIDToken() || state.idToken; } catch (_) { return state.idToken; }
   }
   // 取り直し: まだ使えるトークンがあればそれ。無ければ LINE の中は開き直し、ブラウザはログインし直す。
@@ -356,7 +364,7 @@
   }
 
   window.IPPO = {
-    app: app, state: state, DEMO: DEMO, api: api, route: route, showError: showError, submit: submit, selectHtml: selectHtml,
+    app: app, state: state, DEMO: DEMO, CLIENTS_LIVE: LIVE, api: api, route: route, showError: showError, submit: submit, selectHtml: selectHtml,
     esc: esc, today: today, yen: yen, toast: toast, errorsBox: errorsBox, pill: pill, backLink: backLink,
     busy: busy, bootLoading: bootLoading, menuLoading: menuLoading, subMenu: subMenu, canApprove: canApprove,
     MENUS: MENUS, lastMenu: lastMenu, backHtml: backHtml, views: {}, cleanup: [], demo: {},
@@ -367,13 +375,14 @@
   // ---------- 起動 ----------
   function start() {
     document.getElementById('demo').hidden = !DEMO;
+    if (LIVE) document.getElementById('demo').textContent = '見本モード：利用者一覧だけは本物（管理シートを見るだけ）。ほかの画面は架空のデータで、送信しても保存されません。';
     // liff.line.me/LIFF_ID#apply で開かれたとき、行き先が liff.state に入って届くことがあるので拾っておく
     var st = new URLSearchParams(location.search).get('liff.state') || '';
     var stHash = st.indexOf('#') >= 0 ? st.slice(st.indexOf('#')) : '';
     if (!location.hash && stHash) history.replaceState(null, '', location.pathname + location.search + stHash);
     var first = (location.hash || '#menu').slice(1);
     app.innerHTML = MENUS.indexOf(first) > 0 ? menuLoading() : bootLoading();
-    var ready = DEMO ? Promise.resolve() : liff.init({ liffId: CFG.LIFF_ID }).then(function () {
+    var ready = DEMO && !LIVE ? Promise.resolve() : liff.init({ liffId: CFG.LIFF_ID }).then(function () {
       if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return new Promise(function () {}); }
       state.idToken = liff.getIDToken();
     });
