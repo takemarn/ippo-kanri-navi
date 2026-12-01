@@ -201,13 +201,13 @@ function records_(q, clientId) {
 function folder_() {
   var id = P.getProperty('PHOTO_FOLDER_ID');
   if (id) return id;
-  var res = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files?fields=id', {
-    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
-    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
-    payload: JSON.stringify({ name: '看護記録の写真', mimeType: 'application/vnd.google-apps.folder' })
-  });
-  if (res.getResponseCode() !== 200) throw fail_(500, '写真のフォルダを作れませんでした');
-  id = JSON.parse(res.getContentText()).id;
+  try {
+    // Drive の拡張サービス（appsscript.json の dependencies）。権限は「このスクリプトが作ったファイルだけ」（drive.file）
+    id = Drive.Files.create({ name: '看護記録の写真', mimeType: 'application/vnd.google-apps.folder' }, null, { fields: 'id' }).id;
+  } catch (e) {
+    console.error('写真のフォルダを作れませんでした: ' + e.message);
+    throw fail_(500, '写真のフォルダを作れませんでした');
+  }
   P.setProperty('PHOTO_FOLDER_ID', id);
   return id;
 }
@@ -217,16 +217,13 @@ function uploadPhoto_(d) {
   var bytes = Utilities.base64Decode(m[1]);
   if (bytes.length > 2 * 1024 * 1024) throw fail_(400, '写真が大きすぎます');
   var name = String(d.利用者ID || 'x').replace(/[^\w-]/g, '') + '_' + Utilities.formatDate(new Date(), TZ, 'yyyyMMdd-HHmmss') + '.jpg';
-  var boundary = 'ippo' + Utilities.getUuid().replace(/-/g, '');
-  var meta = JSON.stringify({ name: name, parents: [folder_()], mimeType: 'image/jpeg' });
-  var body = Utilities.newBlob('--' + boundary + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + meta + '\r\n--' + boundary + '\r\nContent-Type: image/jpeg\r\n\r\n').getBytes()
-    .concat(bytes).concat(Utilities.newBlob('\r\n--' + boundary + '--').getBytes());
-  var res = UrlFetchApp.fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', {
-    method: 'post', contentType: 'multipart/related; boundary=' + boundary, payload: body, muteHttpExceptions: true,
-    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }
-  });
-  if (res.getResponseCode() !== 200) { console.error('写真を置けませんでした: ' + res.getResponseCode()); throw fail_(500, '写真を保存できませんでした'); }
-  return { 添付ファイルID: JSON.parse(res.getContentText()).id };
+  try {
+    var f = Drive.Files.create({ name: name, parents: [folder_()], mimeType: 'image/jpeg' }, Utilities.newBlob(bytes, 'image/jpeg', name), { fields: 'id' });
+    return { 添付ファイルID: f.id };
+  } catch (e) {
+    console.error('写真を置けませんでした: ' + e.message);
+    throw fail_(500, '写真を保存できませんでした');
+  }
 }
 
 // ---------- 小さな道具 ----------
