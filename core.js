@@ -403,6 +403,8 @@
       .then(function (r) {
         state.me = r[0]; state.options = r[1];
         document.getElementById('who').textContent = state.me.氏名;
+        // 一部だけ本物のとき（利用者一覧・看護記録）は、見本の名前ではなく LINE の名前を出す（看護記録を開くと職員シートの名前に変わる）
+        if (LIVE && window.liff) { try { var tk = liff.getDecodedIDToken(); if (tk && tk.name) document.getElementById('who').textContent = tk.name; } catch (_) {} }
         window.removeEventListener('hashchange', route);
         window.addEventListener('hashchange', route);
         route();

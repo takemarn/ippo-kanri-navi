@@ -1,6 +1,9 @@
 /* 訪問看護記録（#user-visit、views/visit.js）。土台は css/clients.css の cl-*。ここは記録書Ⅱの入力欄の並びだけ */
 
 .vs-form[hidden], .vs-form [hidden] { display: none !important; }
+/* iPhone の日付・時刻の欄は中身の幅で広がって枠からはみ出すので、枠の幅に収める */
+.vs-form input[type=date], .vs-form input[type=time] { display: block; width: 100%; min-width: 0; max-width: 100%; -webkit-appearance: none; appearance: none; text-align: left; }
+.vs-form input[type=date]::-webkit-date-and-time-value, .vs-form input[type=time]::-webkit-date-and-time-value { text-align: left; }
 .vs-card { display: flex; flex-direction: column; gap: 10px; }
 .vs-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 10px; }
 .vs-f { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
