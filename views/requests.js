@@ -126,6 +126,15 @@
         ops = '<div class="req-ops"><button type="button" class="req-cancelbtn" data-act="取消">申請を取り消す</button></div>';
       }
     }
+    // 本物の利用者修正（承認済み）は「元に戻す申請」を出せる（GAS の revertRequest。直す前の値に戻す申請が承認待ちに並ぶ）
+    if (s === '承認済み' && r.元に戻せる) {
+      if (view.sending[r.申請ID]) ops = '<div class="req-ops"><button type="button" class="req-cancelbtn" disabled aria-busy="true"><span class="apv-spin" aria-hidden="true"></span>申請中…</button></div>';
+      else if (view.revert === r.申請ID) ops = '<div class="apv-confirm" role="group" aria-label="元に戻す申請の確認">' +
+        '<p>この修正を元に戻す申請を出します。承認されると、直す前の内容に戻ります。</p>' +
+        '<div class="apv-btns"><button type="button" class="apv-btn apv-btn-ghost" data-act="戻すのをやめる">やめる</button>' +
+        '<button type="button" class="apv-btn" data-act="戻す確定">元に戻す申請をする</button></div></div>';
+      else ops = '<div class="req-ops"><button type="button" class="req-cancelbtn" data-act="戻す">元に戻す申請をする</button></div>';
+    }
     var note = '';
     if (s === '差戻し') {
       note = '<div class="req-note req-note-back"><p class="req-note-h">差戻しの理由' + (r.承認者 ? '（' + esc(r.承認者) + ' さん）' : '') + '</p><p class="req-note-b">' +
@@ -202,6 +211,25 @@
           小口先出: r.小口先出 || '', 備考: r.備考 || '', 明細: r.明細 || [] }));
       } catch (_) {} // 入れられなくても、空のフォームで開く
       location.hash = REDO[r.申請種類];
+      return;
+    }
+    if (act === '戻す') { view.revert = id; view.confirm = null; render(); focus(id, '[data-act="戻す確定"]'); return; }
+    if (act === '戻すのをやめる') { view.revert = null; render(); focus(id, '[data-act="戻す"]'); return; }
+    if (act === '戻す確定') {
+      if (view.sending[id]) return;
+      view.sending[id] = true; view.revert = null; render();
+      var g2 = I.gen;
+      api('revertRequest', { 申請ID: id, 送信ID: 'rv-' + id + '-' + Date.now() }).then(function () {
+        if (g2 !== I.gen) return;
+        delete view.sending[id];
+        toast('元に戻す申請をしました。承認されると戻ります');
+        load();
+      }).catch(function (x) {
+        if (g2 !== I.gen) return;
+        delete view.sending[id]; render();
+        var el = document.querySelector('.apv-item[data-id="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"] .apv-err');
+        if (el) el.textContent = (x.details && x.details.length ? x.details.join('。') : x.message) || '申請できませんでした。もう一度お試しください。';
+      });
       return;
     }
     if (act === '取消') { view.confirm = id; render(); focus(id, '[data-act="確定"]'); return; }

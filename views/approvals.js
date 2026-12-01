@@ -407,7 +407,8 @@
         if (c.act !== '承認' && !view.confirm) view.confirm = c;
         saveComments(); render();
         var el = document.querySelector('.apv-item[data-id="' + cssEsc(c.id) + '"] .apv-err');
-        if (el) el.textContent = x.message || '送信できませんでした。もう一度お試しください。';
+        // 利用者の申請で「シートが申請のあとに変わっていた」ときなどは、どの項目かを details で返すので並べて出す
+        if (el) el.textContent = (x.message || '送信できませんでした。もう一度お試しください。') + (x.details && x.details.length ? '（' + x.details.join('、') + '）' : '');
       });
     }
   }
