@@ -11,6 +11,7 @@
  *    職員      氏名 | LINE ID | 使える | 最初に開いた日時 | LINEの名前
  *              氏名は本人がアプリで入れる（申請）。管理者は本人か確かめて「使える」に ○ を付けるだけ
  *    看護記録  1訪問1行。列は下の COLS。最後の「カイポケ反映」は RPA が入れたら印を付ける欄
+ *    介護記録  よかれの介護記録（カイポケの経過記録と同じ: 年月日・記録者・内容）。1回の登録で1行
  *
  *  スクリプト プロパティ（どれも無くてよい）:
  *    LINE_CHANNEL_ID  LINE ログインチャネルのID。無ければ LIFF ID のハイフンの前の数字（下の DEFAULT_CHANNEL）
@@ -21,6 +22,7 @@
  *    visitJoin        { 氏名 } → { 状態: '申請済み'|'登録済み', 氏名 }（○ が無い人だけ。自分の名前を職員シートに入れる）
  *    uploadVisitPhoto { ファイル: 'data:image/jpeg;base64,…', 利用者ID } → { 添付ファイルID }
  *    addVisitRecord   README「看護記録の形」 → { 記録ID }
+ *    addRecord        { 利用者ID, 利用者名, 種別: '介護記録', 記録日, メモ, 送信ID } → { 記録ID }（記録者は職員シートの名前）
  *    clientRecords    { 利用者ID, 開始日?, 終了日?, 単日?, 文字? } → { 一覧 }（過去の記録）
  *    searchRecords    { 種別?, 開始日?, 終了日?, 単日? } → { 一覧 }（記録検索）
  *    visitMonth       { 利用者ID, 年月: 'YYYY-MM' } → { 一覧: [訪問日・時間・職員・バイタル・観察記録] }（報告書の下書き）
@@ -28,7 +30,8 @@
 var DEFAULT_CHANNEL = '2012837301'; // config.js の LIFF_ID のハイフンの前（画面から見えてよい値）
 var P = PropertiesService.getScriptProperties();
 var TZ = 'Asia/Tokyo';
-var STAFF_SHEET = '職員', REC_SHEET = '看護記録';
+var STAFF_SHEET = '職員', REC_SHEET = '看護記録', CARE_SHEET = '介護記録';
+var CARE_HEAD = ['記録ID', '登録日時', '記録者', '利用者ID', '利用者名', '記録日', '内容', '送信ID', 'LINE ID', 'カイポケ反映'];
 var STAFF_HEAD = ['氏名', 'LINE ID', '使える', '最初に開いた日時', 'LINEの名前'];
 var PSY = ['生活リズムの確立', '家事能力、社会技能等の獲得', '対人関係の改善（家族含む）', '社会資源活用の支援',
   '薬物療法継続への援助', '身体合併症の発症・悪化の防止', 'その他'];
@@ -78,6 +81,7 @@ function doPost(e) {
       case 'visitMe': return ok_({ 氏名: me.氏名, 職員: staff_().filter(function (s) { return s.使える; }).map(function (s) { return s.氏名; }) });
       case 'uploadVisitPhoto': return ok_(uploadPhoto_(data));
       case 'addVisitRecord': return ok_(addRecord_(data, me));
+      case 'addRecord': return ok_(addCare_(data, me));
       case 'clientRecords': return ok_({ 一覧: records_(data, String(data.利用者ID || '')) });
       case 'searchRecords': return ok_({ 一覧: records_(data, null) });
       case 'visitMonth': return ok_({ 一覧: month_(data) });
@@ -98,6 +102,7 @@ function setup() {
   sheet_(ss, STAFF_SHEET, STAFF_HEAD);
   var rec = sheet_(ss, REC_SHEET, COLS.map(function (c) { return c[0]; }));
   rec.setFrozenColumns(5);
+  sheet_(ss, CARE_SHEET, CARE_HEAD);
   folder_();
   console.log('準備ができました。次は「デプロイ → 新しいデプロイ → ウェブアプリ」です');
 }
@@ -121,8 +126,8 @@ function auth_(idToken) {
   var me = staff_().filter(function (s) { return s.LINEID === v.sub; })[0];
   if (!me) { askJoin_(v); me = { 氏名: '', 使える: false }; }
   if (!me.使える || !me.氏名) {
-    var x = fail_(403, me.氏名 ? '「' + me.氏名 + '」で申請しています。管理者が確かめて ○ を付けると、看護記録を書けるようになります。'
-      : '看護記録を書くには、お名前を入れて申請してください。管理者が確かめて ○ を付けると使えるようになります。', 'notStaff');
+    var x = fail_(403, me.氏名 ? '「' + me.氏名 + '」で申請しています。管理者が確かめて ○ を付けると、記録を書けるようになります。'
+      : '記録を書くには、お名前を入れて申請してください。管理者が確かめて ○ を付けると使えるようになります。', 'notStaff');
     x.data = { 申請した名前: me.氏名 || '', LINEの名前: v.lineName };
     throw x;
   }
@@ -212,11 +217,60 @@ function addRecord_(d, me) {
   } finally { lock.releaseLock(); }
 }
 
+// ---------- 介護記録（よかれ。カイポケの経過記録と同じ形） ----------
+function addCare_(d, me) {
+  if (d.種別 !== '介護記録') throw fail_(400, 'この記録は、まだこのアプリでは書けません');
+  var errs = [];
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d.記録日 || '')) errs.push('記録日を入れてください');
+  else if (d.記録日 > Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd')) errs.push('記録日は今日までの日付にしてください');
+  if (!String(d.利用者ID || '').trim()) errs.push('利用者を選び直してください');
+  if (!String(d.メモ || '').trim()) errs.push('記録の内容を入れてください');
+  if (errs.length) { var x = fail_(400, '入力を確認してください'); x.details = errs; throw x; }
+  var sh = sheet_(SpreadsheetApp.getActive(), CARE_SHEET, CARE_HEAD);
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var sid = String(d.送信ID || '');
+    if (sid) {
+      var hit = sh.getRange(1, colOf_(sh, '送信ID'), sh.getLastRow(), 1).createTextFinder(sid).matchEntireCell(true).findNext();
+      if (hit) return { 記録ID: String(sh.getRange(hit.getRow(), 1).getValue()) };
+    }
+    var id = 'CARE-' + Utilities.formatDate(new Date(), TZ, 'yyyyMMdd-HHmmss') + '-' + Math.floor(Math.random() * 900 + 100);
+    var val = { 記録ID: id, 登録日時: now_(), 記録者: me.氏名, 利用者ID: String(d.利用者ID), 利用者名: d.利用者名 || '', 記録日: d.記録日,
+      内容: String(d.メモ).trim(), 送信ID: sid, 'LINE ID': me.sub, カイポケ反映: '' };
+    var head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
+    sh.appendRow(head.map(function (h) { return h in val ? safe_(val[h]) : ''; }));
+    return { 記録ID: id };
+  } finally { lock.releaseLock(); }
+}
+
 // ---------- 過去の記録・記録検索 ----------
 function records_(q, clientId) {
+  var kinds = q.種別 && q.種別.length ? q.種別 : null;
+  var out = (!kinds || kinds.indexOf('看護記録') >= 0 ? visitRecords_(q, clientId) : [])
+    .concat(!kinds || kinds.indexOf('介護記録') >= 0 ? careRecords_(q, clientId) : []);
+  return out.sort(function (a, b) { return (b.記録日 + b.更新日時).localeCompare(a.記録日 + a.更新日時); }).slice(0, 300);
+}
+function careRecords_(q, clientId) {
+  var sh = SpreadsheetApp.getActive().getSheetByName(CARE_SHEET);
+  if (!sh || sh.getLastRow() < 2) return [];
+  var v = sh.getDataRange().getValues(), head = v[0].map(String);
+  function at(row, h) { var i = head.indexOf(h); return i < 0 ? '' : row[i]; }
+  var from = q.単日 || q.開始日 || '', to = q.単日 || q.終了日 || '', word = String(q.文字 || '').trim(), out = [];
+  for (var r = 1; r < v.length; r++) {
+    var row = v[r], day = dayStr_(at(row, '記録日'));
+    if (clientId !== null && String(at(row, '利用者ID')) !== clientId) continue;
+    if (from && day < from) continue;
+    if (to && day > to) continue;
+    var memo = String(at(row, '内容') || ''), who = String(at(row, '記録者') || '');
+    if (word && (memo + ' ' + who).indexOf(word) < 0) continue;
+    out.push({ 記録ID: String(at(row, '記録ID')), 利用者ID: String(at(row, '利用者ID')), 利用者氏名: String(at(row, '利用者名')), 施設名: '',
+      種別: '介護記録', 記録日: day, 記録担当者: who, 記録者職員ID: '', メモ: memo, 更新日時: timeStr_(at(row, '登録日時')) });
+  }
+  return out;
+}
+function visitRecords_(q, clientId) {
   var sh = SpreadsheetApp.getActive().getSheetByName(REC_SHEET);
   if (!sh || sh.getLastRow() < 2) return [];
-  if (q.種別 && q.種別.length && q.種別.indexOf('看護記録') < 0) return [];
   var v = sh.getDataRange().getValues(), head = v[0].map(String);
   function at(row, h) { var i = head.indexOf(h); return i < 0 ? '' : row[i]; }
   var from = q.単日 || q.開始日 || '', to = q.単日 || q.終了日 || '', word = String(q.文字 || '').trim();
@@ -231,7 +285,7 @@ function records_(q, clientId) {
     out.push({ 記録ID: String(at(row, '記録ID')), 利用者ID: String(at(row, '利用者ID')), 利用者氏名: String(at(row, '利用者名')), 施設名: '',
       種別: '看護記録', 記録日: day, 記録担当者: who, 記録者職員ID: '', メモ: memo, 更新日時: timeStr_(at(row, '登録日時')) });
   }
-  return out.sort(function (a, b) { return (b.記録日 + b.更新日時).localeCompare(a.記録日 + a.更新日時); }).slice(0, 300);
+  return out;
 }
 
 // ---------- 報告書の下書き（ひと月分のバイタルと観察記録） ----------
