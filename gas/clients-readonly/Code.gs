@@ -39,9 +39,16 @@ function doPost(e) {
   } catch (err) {
     // 中身（利用者の情報）はエラーにも記録にも出さない。決まった言葉だけ返す
     if (err && err.isFail) return out_({ ok: false, code: err.code, message: err.message, reason: err.reason || '' });
-    console.error('予期しないエラー: ' + (err && err.name));
+    // エラーの種類と文だけ記録（シートの中身は入らない）
+    console.error('予期しないエラー: ' + (err && err.name) + ' ' + (err && err.message));
     return out_({ ok: false, code: 500, message: 'サーバーでエラーが起きました。少し待ってからやり直してください' });
   }
+}
+
+// エディタの「実行」で確かめる用。読めた人数だけを記録する（名前などは出さない）
+function checkRead() {
+  var all = readClients_();
+  console.log('読めた人数: ' + all.list.length + '（居住中 ' + all.list.filter(function (c) { return c.ステータス === '居住中'; }).length + '）');
 }
 
 function doGet() {
