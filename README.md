@@ -40,11 +40,11 @@
 
 ### 画面（views/）
 
-リッチメニューの6つと行き先:
+リッチメニューの6つ（ホーム・利用者一覧・シフト管理・経費勤怠申請・申請状況・タスク管理）と、ホームから入る相談AIの行き先:
 
 | # | メニュー | ハッシュ | ファイル | 主な決まり |
 | --- | --- | --- | --- | --- |
-| — | ホーム | `#menu` | `views/menu.js` | あいさつ → 今やること（承認待ち・差戻し・結果待ち。`myRequests`・`pendingApprovals` から数える）→ リッチメニューと同じ6タイル → 近道。各メニュー画面の見出し（絵＋名前）を作る `IPPO.menuHead` もここ（`core.js` の `subMenu` が呼ぶ） |
+| — | ホーム | `#menu` | `views/menu.js` | あいさつ → 今やること（承認待ち・差戻し・結果待ち。`myRequests`・`pendingApprovals` から数える）→ リッチメニューと同じ並びの6タイル（ホームの場所は相談AI）→ 近道。各メニュー画面の見出し（絵＋名前）を作る `IPPO.menuHead` もここ（`core.js` の `subMenu` が呼ぶ） |
 | 1 | 経費勤怠申請 | `#apply` → `#expense` `#attendance` | `views/apply.js` `expense.js` `attendance.js` | 送信 → 項目の下に赤字 → 確認カード → 送信中 → 完了カード。確認カードを出すときに `送信ID` を作り、同じ ID の再送は GAS が前の返事を返す（二重登録しない）。勤怠の遅延証明書は先に `uploadAttachment` で送り、返る `添付ファイルID` を付ける。差戻しの「出し直す」は sessionStorage `ippo.redo` で中身を受け渡す |
 | 2 | 申請状況 | `#status` → `#requests` | `views/menu.js`（メニュー）・`requests.js` | 自分の申請を状態で絞り込み、差戻しは理由と「出し直す」、承認待ちは取り消せる（`cancelRequest`） |
 | — | 承認待ち一覧 | `#approvals` | `views/approvals.js` | 各メニューの最下段から。承認者・管理者だけ。件数のまとめ → 承認者ごと → 申請カード（承認は確認つき、差戻しは理由必須）。管理者だけ「削除」（理由必須で `deleteRequest`） |
@@ -84,4 +84,4 @@
 
 ## リッチメニュー
 
-並び: 上段「経費勤怠申請 `#apply`」「申請状況 `#status`」「タスク管理 `#task`」、下段「利用者一覧 `#users`」「シフト管理 `#shift`」「相談AI `#portal`」。画像の作り直しと登録は `richmenu/README.md`。
+並び: 上段「ホーム `#menu`」「利用者一覧 `#users`」「シフト管理 `#shift`」、下段「経費勤怠申請 `#apply`」「申請状況 `#status`」「タスク管理 `#task`」。相談AI `#portal` はリッチメニューから外し、ホームのタイル（左上、ホームの場所）から入る。画像の作り直しと登録は `richmenu/README.md`。

@@ -1,6 +1,6 @@
 /* リッチメニュー画像（richmenu.jpg）用の立体風イラスト。make.js と画面の入口（views/menu.js）が使う。
    どれも自作の SVG（viewBox 0 0 240 200）。グラデーションと影で「ふっくら」見せる。
-   並びは tiles.js と同じ: 1 経費勤怠申請 / 2 申請状況 / 3 タスク管理 / 4 利用者一覧 / 5 シフト管理 / 6 相談AI */
+   番号は tiles.js の no（ART[no - 1]）: 1 経費勤怠申請 / 2 申請状況 / 3 タスク管理 / 4 利用者一覧 / 5 シフト管理 / 6 相談AI / 7 ホーム */
 
 // 小さな点の並び（飾り）。x,y を左上に cols×rows 個
 function dots(x, y, cols, rows, color, gap, r) {
@@ -153,7 +153,32 @@ const ART = [
   <rect x="170" y="84" width="27" height="56" rx="13" fill="url(#a6h)"/>
   <rect x="49" y="92" width="5" height="38" rx="2.5" fill="#fff" opacity=".25"/><rect x="176" y="92" width="5" height="38" rx="2.5" fill="#fff" opacity=".25"/>
   <path d="M183 138c0 20-13 30-33 30" fill="none" stroke="#2b3549" stroke-width="5" stroke-linecap="round"/>
-  <rect x="138" y="162" width="16" height="11" rx="5.5" fill="#2b3549"/>`
+  <rect x="138" y="162" width="16" height="11" rx="5.5" fill="#2b3549"/>`,
+
+  // 7 ホーム: ピンクの屋根の家（ハートの丸窓・窓・ドア）＋えんとつ＋きらきら
+  `<defs>
+    <linearGradient id="a7r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ef7fa3"/><stop offset="1" stop-color="#c63f6b"/></linearGradient>
+    <linearGradient id="a7w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#f3edf0"/></linearGradient>
+    <linearGradient id="a7d" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e0668f"/><stop offset="1" stop-color="#b23a62"/></linearGradient>
+    <linearGradient id="a7g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e3f0fd"/><stop offset="1" stop-color="#bcd6f3"/></linearGradient>
+  </defs>
+  <circle cx="122" cy="104" r="62" fill="#fdeef3"/>
+  ${dots(182, 30, 5, 5, '#e9a9bf')}
+  <path d="M34 46l3 9 9 3-9 3-3 9-3-9-9-3 9-3z" fill="#f2a5bf"/>
+  <path d="M206 108l2 6 6 2-6 2-2 6-2-6-6-2 6-2z" fill="#f6bfd1"/>
+  <ellipse cx="120" cy="178" rx="76" ry="6" fill="#b23a62" opacity=".12"/>
+  <rect x="150" y="40" width="18" height="40" rx="3" fill="url(#a7d)"/><rect x="146" y="36" width="26" height="9" rx="3" fill="#a3335a"/>
+  <rect x="60" y="88" width="120" height="86" rx="8" fill="#b23a62" opacity=".14" transform="translate(3 5)"/>
+  <rect x="60" y="88" width="120" height="86" rx="8" fill="url(#a7w)" stroke="#ecd3dc" stroke-width="2"/>
+  <path d="M42 94L120 28l78 66a9 9 0 01-11.6 13.8L120 51.6l-66.4 56.2A9 9 0 0142 94z" fill="url(#a7r)"/>
+  <path d="M62 80L120 32" stroke="#fff" stroke-opacity=".45" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="120" cy="78" r="13" fill="#fff" stroke="#e7b7c8" stroke-width="2"/>
+  <path d="M120 85.5l-6.6-6.4a4.2 4.2 0 016.6-5.2 4.2 4.2 0 016.6 5.2z" fill="#e0557f"/>
+  <path d="M102 174v-36a18 18 0 0136 0v36z" fill="url(#a7d)"/>
+  <rect x="108" y="128" width="5" height="34" rx="2.5" fill="#fff" opacity=".22"/>
+  <circle cx="129" cy="152" r="3.4" fill="#ffd98a"/>
+  <rect x="72" y="112" width="22" height="22" rx="4" fill="url(#a7g)" stroke="#c9dbef" stroke-width="2"/><path d="M83 113v20M73 123h20" stroke="#fff" stroke-width="3"/>
+  <rect x="146" y="112" width="22" height="22" rx="4" fill="url(#a7g)" stroke="#c9dbef" stroke-width="2"/><path d="M157 113v20M147 123h20" stroke="#fff" stroke-width="3"/>`
 ];
 
 // make.js（node）からは require で、画面（ブラウザ）からは window.IPPO_ART で使う（入口 #menu と各メニューの見出し）
