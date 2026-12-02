@@ -97,12 +97,8 @@ function doGet() {
 // LINE の IDトークンを LINE に確かめてもらい、許可された職員だけ通す。まだの人は「許可待ち」に並べて 403
 function auth_(idToken) {
   if (!idToken) throw fail_(401, 'LINE のログインが確認できませんでした。LINE から開き直してください', 'token');
-  var res = UrlFetchApp.fetch('https://api.line.me/oauth2/v2.1/verify', {
-    method: 'post', muteHttpExceptions: true,
-    payload: { id_token: idToken, client_id: P.getProperty('LINE_CHANNEL_ID') || '' }
-  });
-  if (res.getResponseCode() !== 200) throw fail_(401, 'LINE の本人確認の期限が切れました', 'token');
-  var t = JSON.parse(res.getContentText());
+  var t = lineVerify_(idToken, P.getProperty('LINE_CHANNEL_ID') || '');
+  if (!t) throw fail_(401, 'LINE の本人確認の期限が切れました', 'token');
   var sub = String(t.sub || ''), name = String(t.name || '').slice(0, 40), pic = /^https:\/\/[a-z0-9.\-]+\.line-scdn\.net\//.test(t.picture || '') ? String(t.picture) : '';
   if (!/^U[0-9a-f]{32}$/.test(sub)) throw fail_(401, 'LINE の本人確認ができませんでした', 'token');
   var me = who_(sub);
@@ -117,6 +113,24 @@ function auth_(idToken) {
   });
   me.名前 = name || me.名前; me.ID = sub;
   return me;
+}
+// LINE に確かめた結果を、トークンの期限まで（最大1時間）覚えておく。同じトークンで2回目からは LINE に聞かないので速い
+// 覚えるのはトークンそのものではなく、その指紋（SHA-256）と、LINE の番号・名前・アイコンだけ
+function lineVerify_(idToken, channelId) {
+  var cache = CacheService.getScriptCache();
+  var key = 'idt:' + Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(idToken)).map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('');
+  var hit = cache.get(key);
+  if (hit) { try { var c = JSON.parse(hit); if (c.exp * 1000 > Date.now() + 30000) return c; } catch (e) {} }
+  var res = UrlFetchApp.fetch('https://api.line.me/oauth2/v2.1/verify', {
+    method: 'post', muteHttpExceptions: true,
+    payload: { id_token: idToken, client_id: channelId }
+  });
+  if (res.getResponseCode() !== 200) return null;
+  var t = JSON.parse(res.getContentText());
+  var v = { sub: String(t.sub || ''), name: String(t.name || ''), picture: String(t.picture || ''), exp: Number(t.exp) || 0 };
+  var ttl = Math.min(3600, Math.floor(v.exp - Date.now() / 1000) - 60);
+  if (v.sub && ttl > 30) cache.put(key, JSON.stringify(v), ttl);
+  return v;
 }
 function owners_() { return String(P.getProperty('STAFF_LINE_IDS') || '').split(/[\s,、]+/).filter(String); }
 // 名簿の人なら { 名前, 見られる: 全部|一部, 承認, 管理者 }、いなければ null

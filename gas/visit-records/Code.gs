@@ -118,14 +118,29 @@ function setup() {
 // LINE の IDトークンを LINE に確かめる。返すのは LINE の番号（sub）と LINE の名前
 function verify_(idToken) {
   if (!idToken) throw fail_(401, 'LINE のログインが確認できませんでした。LINE から開き直してください', 'token');
-  var res = UrlFetchApp.fetch('https://api.line.me/oauth2/v2.1/verify', {
-    method: 'post', muteHttpExceptions: true,
-    payload: { id_token: idToken, client_id: P.getProperty('LINE_CHANNEL_ID') || DEFAULT_CHANNEL }
-  });
-  if (res.getResponseCode() !== 200) throw fail_(401, 'LINE の本人確認の期限が切れました', 'token');
-  var j = JSON.parse(res.getContentText()), sub = String(j.sub || '');
+  var j = lineVerify_(idToken, P.getProperty('LINE_CHANNEL_ID') || DEFAULT_CHANNEL);
+  if (!j) throw fail_(401, 'LINE の本人確認の期限が切れました', 'token');
+  var sub = j.sub;
   if (!sub) throw fail_(401, 'LINE の本人確認ができませんでした', 'token');
   return { sub: sub, lineName: String(j.name || '').slice(0, 50) };
+}
+// LINE に確かめた結果を、トークンの期限まで（最大1時間）覚えておく。同じトークンで2回目からは LINE に聞かないので速い
+// 覚えるのはトークンそのものではなく、その指紋（SHA-256）と、LINE の番号・名前・アイコンだけ
+function lineVerify_(idToken, channelId) {
+  var cache = CacheService.getScriptCache();
+  var key = 'idt:' + Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(idToken)).map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('');
+  var hit = cache.get(key);
+  if (hit) { try { var c = JSON.parse(hit); if (c.exp * 1000 > Date.now() + 30000) return c; } catch (e) {} }
+  var res = UrlFetchApp.fetch('https://api.line.me/oauth2/v2.1/verify', {
+    method: 'post', muteHttpExceptions: true,
+    payload: { id_token: idToken, client_id: channelId }
+  });
+  if (res.getResponseCode() !== 200) return null;
+  var t = JSON.parse(res.getContentText());
+  var v = { sub: String(t.sub || ''), name: String(t.name || ''), picture: String(t.picture || ''), exp: Number(t.exp) || 0 };
+  var ttl = Math.min(3600, Math.floor(v.exp - Date.now() / 1000) - 60);
+  if (v.sub && ttl > 30) cache.put(key, JSON.stringify(v), ttl);
+  return v;
 }
 // 職員シートで ○ の人だけ通す。名簿に無い人は LINE の番号と LINE の名前を下に足して 403（画面が名前の申請を出す）
 function auth_(idToken) {
