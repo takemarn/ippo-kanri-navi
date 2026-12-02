@@ -361,18 +361,27 @@
       cur.id = b.dataset.client; cur.card = (cur.list || []).filter(function (c) { return c.利用者ID === cur.id; })[0]; save();
       location.hash = '#user';
     });
+    function draw(list) {
+      var el = document.getElementById('cl-list'); if (!el) return;
+      el.innerHTML = list.length ? facLinks(list) + list.map(function (c) { return clientCard(c, true); }).join('') :
+        emptyHtml('条件に合う方はいません', '名前の一部だけにするか、状態の選択を外して、もう一度探してください。', '<a class="cl-clear" href="#users">条件を変える</a>');
+      document.getElementById('cl-n').innerHTML = '<span class="cl-count">' + list.length + '名</span>';
+      fillPhotos();
+      if (list.length) latestHandovers();
+    }
     function run() {
       var el = document.getElementById('cl-list'); if (!el) return;
-      el.innerHTML = skel('利用者を読み込み中...', 3);
+      // 速く出す: 同じ条件で前に読んだ一覧があれば、まずそれを出す。裏で読み直して、変わっていたときだけ描き直す
+      var key = JSON.stringify(cur.q), old = cur.listQ === key && Array.isArray(cur.list) ? JSON.stringify(cur.list) : '';
+      if (old) draw(cur.list); else el.innerHTML = skel('利用者を読み込み中...', 3);
       api('searchClients', cur.q).then(keep(function (r) {
-        var el = document.getElementById('cl-list'); if (!el) return;
-        cur.list = r.一覧; save();
-        el.innerHTML = r.一覧.length ? facLinks(r.一覧) + r.一覧.map(function (c) { return clientCard(c, true); }).join('') :
-          emptyHtml('条件に合う方はいません', '名前の一部だけにするか、状態の選択を外して、もう一度探してください。', '<a class="cl-clear" href="#users">条件を変える</a>');
-        document.getElementById('cl-n').innerHTML = '<span class="cl-count">' + r.一覧.length + '名</span>';
-        fillPhotos();
-        if (r.一覧.length) latestHandovers();
-      })).catch(keep(function (e) { showFail(document.getElementById('cl-list'), e, run); }));
+        cur.list = r.一覧; cur.listQ = key; save();
+        if (JSON.stringify(r.一覧) !== old) draw(r.一覧);
+      })).catch(keep(function (e) {
+        // 許可が外れた・ログインし直しのときは、前の一覧も消してそのわけを出す
+        if (old && e && e.code !== 401 && e.code !== 403) toast('最新の一覧を読めませんでした。前に読んだ一覧を出しています');
+        else showFail(document.getElementById('cl-list'), e, run);
+      }));
     }
     run();
   }

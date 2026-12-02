@@ -402,12 +402,24 @@
     if (LIVE) document.getElementById('demo').textContent = '見本モード：' + (CFG.CLIENTS_API_URL ? '利用者の情報は本物（登録・修正は承認したときだけ管理シートに書きます）' : '') +
       (CFG.CLIENTS_API_URL && VISIT ? '、' : '') + (VISIT ? '看護記録は本物（登録すると保存されます）' : '') + '。ほかの画面は架空のデータで、送信しても保存されません。';
     // liff.line.me/LIFF_ID#apply で開かれたとき、行き先が liff.state に入って届くことがあるので拾っておく
-    var st = new URLSearchParams(location.search).get('liff.state') || '';
+    var qs = new URLSearchParams(location.search);
+    var st = qs.get('liff.state') || '';
     var stHash = st.indexOf('#') >= 0 ? st.slice(st.indexOf('#')) : '';
-    if (!location.hash && stHash) history.replaceState(null, '', location.pathname + location.search + stHash);
-    var first = (location.hash || '#menu').slice(1);
+    // 速く開く: liff.state が「#users」のような行き先だけのときは、ここで取り除いて行き先を覚えておく。
+    // 残しておくと liff.init が同じページへ移り直す（画面とプログラムを全部もう一度読み込む）ので、開くのが倍近く遅くなる。
+    // LINE が URL の後ろ（# のあと）に付けるログインの情報はそのまま残す。行き先以外（/path や ?a=b）が入っているときは今までどおり LIFF に任せる
+    var goHash = '';
+    if (/^\/?(#[A-Za-z0-9_-]*)?$/.test(st) && !qs.get('liff.hback')) {
+      goHash = stHash;
+      qs.delete('liff.state');
+      var rest = qs.toString();
+      history.replaceState(null, '', location.pathname + (rest ? '?' + rest : '') + (location.hash || goHash));
+    } else if (!location.hash && stHash) history.replaceState(null, '', location.pathname + location.search + stHash);
+    var first = ((goHash && /[=&]/.test(location.hash) ? goHash : location.hash) || '#menu').slice(1);
     app.innerHTML = MENUS.indexOf(first) > 0 ? menuLoading() : bootLoading();
     var ready = DEMO && !LIVE ? Promise.resolve() : liff.init({ liffId: CFG.LIFF_ID }).then(function () {
+      // ログインの情報が # のあとに入っていたときは、ここで覚えておいた行き先に戻す
+      if (goHash && location.hash !== goHash) history.replaceState(null, '', location.pathname + location.search + goHash);
       if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return new Promise(function () {}); }
       state.idToken = liff.getIDToken();
     });
