@@ -79,7 +79,7 @@ function doPost(e) {
 
 // エディタの「実行」で確かめる用。読めた人数と書ける列の数だけを記録する（名前などは出さない）
 function checkRead() {
-  var all = readClients_();
+  var all = readClients_(true);
   console.log('読めた人数: ' + all.list.length + '（居住中 ' + all.list.filter(function (c) { return c.ステータス === '居住中'; }).length + '）、書ける列 ' + all.fields.length);
 }
 
@@ -219,8 +219,38 @@ function getValues_(tab) {
 }
 
 // 利用者シートを読む: 一覧（list）と、書ける列（fields: { cat, 項目, header, c }）
-function readClients_() {
+// 利用者シートの中身を、少しの間（3分）覚えておく。一覧・検索・情報閲覧のたびにシートを丸ごと読まないので速い。
+// 書くとき（申請の受付・承認・元に戻す）は fresh で必ずシートから読み直す。承認でシートに書いたら覚えた分は捨てる。
+// シートを手で直したときは、最大3分だけ前の中身が出ることがある
+var CLIENT_CACHE_SEC = 180;
+function clientCacheKey_() { return 'cv:' + sheetId_().slice(-12) + ':' + tabName_(); }
+function forgetClients_() { try { CacheService.getScriptCache().remove(clientCacheKey_()); } catch (e) {} }
+function clientValues_(fresh) {
+  var cache = CacheService.getScriptCache(), key = clientCacheKey_();
+  if (!fresh) try {
+    var head = cache.get(key); // 「切れ数:印」
+    if (head) {
+      var n = Number(head.split(':')[0]), stamp = head.split(':')[1], keys = [];
+      for (var i = 0; i < n; i++) keys.push(key + ':' + stamp + ':' + i);
+      var got = cache.getAll(keys), parts = [];
+      for (var j = 0; j < n && got[keys[j]] != null; j++) parts.push(got[keys[j]]);
+      if (parts.length === n) return JSON.parse(parts.join(''));
+    }
+  } catch (e) {}
   var v = getValues_(tabName_());
+  if (v) try {
+    // 1つの入れ物は 100KB まで。日本語は1文字3バイトなので 3万文字ずつに切る
+    var str = JSON.stringify(v), size = 30000, m = Math.ceil(str.length / size), st = String(Date.now()), put = {};
+    if (m <= 60) {
+      for (var k = 0; k < m; k++) put[key + ':' + st + ':' + k] = str.slice(k * size, (k + 1) * size);
+      cache.putAll(put, CLIENT_CACHE_SEC + 30);
+      cache.put(key, m + ':' + st, CLIENT_CACHE_SEC);
+    }
+  } catch (e) {}
+  return v;
+}
+function readClients_(fresh) {
+  var v = clientValues_(fresh);
   if (!v) throw fail_(500, '管理シートに利用者のシートが見つかりません');
   // 見出しの行: 上から5行の中で「利用者名」がある行
   var hr = -1;
@@ -352,7 +382,7 @@ function requestChange_(me, d) {
   var kind = d.種類;
   if (kind === '削除') throw fail_(400, '登録をやめるときは、退去日か逝去日を入れる申請をしてください（行は消しません）');
   if (kind !== '新規' && kind !== '置換') throw fail_(400, '申請の種類が正しくありません');
-  var all = readClients_(), merges = merges_(), c = null;
+  var all = readClients_(true), merges = merges_(), c = null;
   if (kind === '置換') {
     c = findClient_(all, d.利用者ID);
     if (!c) throw fail_(404, '利用者が見つかりません。一覧から選び直してください');
@@ -431,7 +461,7 @@ function revertRequest_(me, d) {
   requireRequester_(me);
   var r = reqById_(d.申請ID);
   if (r.状態 !== '承認済み' || r.body.種類 !== '置換') throw fail_(400, '元に戻せるのは、承認済みの「内容を直す」申請だけです');
-  var all = readClients_(), c = findClient_(all, r.body.利用者ID), byKey = {};
+  var all = readClients_(true), c = findClient_(all, r.body.利用者ID), byKey = {};
   all.fields.forEach(function (x) { byKey[fieldKey_(x)] = x; });
   if (!c) throw fail_(404, '利用者が見つかりません');
   var back = {}, errs = [];
@@ -468,7 +498,7 @@ function decide_(me, d) {
 
 // 承認した申請を利用者シートに書く。直す欄のセルだけ。申請のあとにシートが直されていたら書かずに止める
 function apply_(r, me) {
-  var b = r.body, all = readClients_(), merges = merges_(), byKey = {}, tab = tabName_();
+  var b = r.body, all = readClients_(true), merges = merges_(), byKey = {}, tab = tabName_();
   all.fields.forEach(function (x) { byKey[fieldKey_(x)] = x; });
   var writes = [], logs = [], stop = [], rowNo, newId = '';
   if (b.種類 === '置換') {
@@ -508,6 +538,7 @@ function apply_(r, me) {
   var id = sheetId_();
   if (raw.length) Sheets.Spreadsheets.Values.batchUpdate({ valueInputOption: 'RAW', data: raw }, id);
   if (entered.length) Sheets.Spreadsheets.Values.batchUpdate({ valueInputOption: 'USER_ENTERED', data: entered }, id);
+  forgetClients_(); // 書いたので、覚えていた中身は捨てる（次に開いたときに新しい中身が出る）
   var at = now_(true), who = b.種類 === '新規' ? newId : b.利用者ID, nm = b.種類 === '新規' ? b.利用者氏名 : r.利用者名;
   return { newId: newId, logs: logs.map(function (l) { return [at, r.申請ID, who, nm, l[0], l[1], l[2], r.申請した人, me.名前]; }) };
 }

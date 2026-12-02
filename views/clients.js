@@ -317,6 +317,8 @@
       }
     });
     onEnter(document.getElementById('cl-name'), function () { document.getElementById('cl-search').click(); });
+    // 条件を入れているあいだに、裏で全員の一覧を読んでおく（「探す」を押したらすぐ出るように）
+    loadAll().catch(function () {});
     ifCanRequest(function () {
       var box = document.getElementById('cl-live-new'); if (!box) return;
       box.innerHTML = '<div class="cl-card cl-newcard">' + lab('新しい利用者の登録', 'NEW') + '<p class="cl-desc">新しく入居される方を登録する申請です。承認されると、管理シートに入って、この一覧に出ます。</p>' +
@@ -346,6 +348,27 @@
       : row('名前', v(q.氏名)) + row('いまの状態', v(q.ステータス)) + row('施設', v(q.施設));
   }
 
+  // 全員の一覧（条件なしの searchClients）を読んで覚えておく。検索はこの一覧からこの端末の中で選ぶ（GAS の searchClients_ と同じ決まり）
+  // 同時に何度も頼まないよう、読み中は同じ約束を返す。force でなければ 1分以内に読んだ分をそのまま使う
+  var allP = null;
+  function loadAll(force) {
+    if (allP) return allP;
+    if (!force && Array.isArray(cur.all) && Date.now() - (cur.allAt || 0) < 60000) return Promise.resolve(cur.all);
+    allP = api('searchClients', { 施設: [], 氏名: '', ステータス: [] }).then(function (r) {
+      allP = null; cur.all = r.一覧 || []; cur.allAt = Date.now(); save(); return cur.all;
+    }, function (e) { allP = null; throw e; });
+    return allP;
+  }
+  function kana(s) { return String(s || '').replace(/[\s　]/g, '').replace(/[ぁ-ゖ]/g, function (ch) { return String.fromCharCode(ch.charCodeAt(0) + 0x60); }); }
+  function pick(all, q) {
+    var name = kana(q.氏名);
+    return all.filter(function (c) {
+      if (q.施設 && q.施設.length && q.施設.indexOf(c.施設名) < 0) return false;
+      if (q.ステータス && q.ステータス.length && q.ステータス.indexOf(c.ステータス) < 0) return false;
+      return !name || kana(c.氏名).indexOf(name) >= 0 || kana(c.ふりがな).indexOf(name) >= 0;
+    });
+  }
+
   // ---------- 利用者検索結果 ----------
   function viewResult() {
     app.innerHTML = shell('利用者検索結果', '条件に合う方の一覧です。', '#users',
@@ -371,12 +394,13 @@
     }
     function run() {
       var el = document.getElementById('cl-list'); if (!el) return;
-      // 速く出す: 同じ条件で前に読んだ一覧があれば、まずそれを出す。裏で読み直して、変わっていたときだけ描き直す
-      var key = JSON.stringify(cur.q), old = cur.listQ === key && Array.isArray(cur.list) ? JSON.stringify(cur.list) : '';
-      if (old) draw(cur.list); else el.innerHTML = skel('利用者を読み込み中...', 3);
-      api('searchClients', cur.q).then(keep(function (r) {
-        cur.list = r.一覧; cur.listQ = key; save();
-        if (JSON.stringify(r.一覧) !== old) draw(r.一覧);
+      // 速く出す: 全員の一覧を前に読んでいれば、この端末の中で条件に合う方を選んですぐ出す。裏で全員を読み直して、変わっていたときだけ描き直す
+      var q = cur.q, old = Array.isArray(cur.all) ? JSON.stringify(pick(cur.all, q)) : '';
+      if (old) { cur.list = JSON.parse(old); draw(cur.list); } else el.innerHTML = skel('利用者を読み込み中...', 3);
+      loadAll(true).then(keep(function (all) {
+        var list = pick(all, q);
+        cur.list = list; save();
+        if (JSON.stringify(list) !== old) draw(list);
       })).catch(keep(function (e) {
         // 許可が外れた・ログインし直しのときは、前の一覧も消してそのわけを出す
         if (old && e && e.code !== 401 && e.code !== 403) toast('最新の一覧を読めませんでした。前に読んだ一覧を出しています');
@@ -535,11 +559,17 @@
     fillPhotos();
     function run() {
       var el = document.getElementById('cl-info'); if (!el) return;
-      el.innerHTML = skel('利用者情報を読み込み中...', 4, 'field');
-      api('clientInfo', { 利用者ID: cur.id }).then(keep(function (r) {
-        cur.info = r.カテゴリ; save();
-        drawInfo();
-      })).catch(keep(function (e) { showFail(document.getElementById('cl-info'), e, run); }));
+      // 速く出す: この方の情報を前に読んでいれば、まずそれを出す。裏で読み直して、変わっていたときだけ描き直す
+      var old = cur.infoId === cur.id && Array.isArray(cur.info) ? JSON.stringify(cur.info) : '';
+      if (old) drawInfo(); else el.innerHTML = skel('利用者情報を読み込み中...', 4, 'field');
+      var id = cur.id;
+      api('clientInfo', { 利用者ID: id }).then(keep(function (r) {
+        cur.info = r.カテゴリ; cur.infoId = id; save();
+        if (JSON.stringify(r.カテゴリ) !== old) drawInfo();
+      })).catch(keep(function (e) {
+        if (old && e && e.code !== 401 && e.code !== 403 && e.code !== 404) toast('最新の情報を読めませんでした。前に読んだ情報を出しています');
+        else showFail(document.getElementById('cl-info'), e, run);
+      }));
     }
     run();
     trackClicks(function (e) {
