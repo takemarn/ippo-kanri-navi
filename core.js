@@ -8,7 +8,7 @@
   //   利用者の登録・修正の申請と承認も本物（承認したときだけ管理シートに書く）。承認待ち・自分の申請は、本物と見本（経費など）を合わせて出す
   // 看護記録だけ本物: VISIT_API_URL（gas/visit-records）が入っていれば、看護記録の登録・写真・記録一覧はそこへ送る
   var VISIT = DEMO && !!(CFG.LIFF_ID && CFG.VISIT_API_URL);
-  var VISIT_ACTIONS = ['visitMe', 'visitJoin', 'visitMonth', 'addVisitRecord', 'addRecord', 'addNoteRecord', 'uploadVisitPhoto', 'clientRecords', 'searchRecords'];
+  var VISIT_ACTIONS = ['visitMe', 'visitJoin', 'visitMonth', 'addVisitRecord', 'addRecord', 'addNoteRecord', 'uploadVisitPhoto', 'clientRecords', 'searchRecords', 'soapDraft'];
   var LIVE = DEMO && !!(CFG.LIFF_ID && (CFG.CLIENTS_API_URL || CFG.VISIT_API_URL));
   var LIVE_ACTIONS = ['searchClients', 'clientInfo', 'clientPhoto', 'clientRecords', 'searchRecords',
     'addRecord', 'deleteRecord', 'requestClientChange', 'uploadClientPhoto',

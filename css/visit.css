@@ -79,3 +79,11 @@ a.cl-go { display: flex; align-items: center; justify-content: center; text-deco
 .rp-count b { font-size: 26px; margin-right: 2px; }
 .rp-days { margin: 0; font-size: 13px; color: #444b57; line-height: 1.7; }
 textarea.rp-text { min-height: 260px; font-size: 15px; line-height: 1.7; }
+
+/* 観察記録（SOAP）・🎤・AIの下書き */
+.vs-mic.on { background: #e5484d; color: #fff; border-color: #e5484d; }
+.vs-ai { margin: 4px 0 0; }
+.vs-aist { margin: 6px 0 4px; }
+.vs-aist.vs-aierr { color: #b42318; }
+.vs-soap .vs-l { display: flex; align-items: center; gap: 8px; }
+.vs-soap-k { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 8px; background: #e8f0ff; color: #2448b8; font-size: 13px; }

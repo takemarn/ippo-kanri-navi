@@ -55,6 +55,12 @@
 
   // ---------- 小さな道具 ----------
   function $(id) { return document.getElementById('v-' + id); }
+  // 観察記録は S・O・A・P の4つの欄。シートの「観察記録」には「S：…」の形で1つの文にして入れる
+  var SOAP = [['S', '本人・家族の言葉', 2, '例:「夜トイレに何回も起きて眠れんかった」'], ['O', '欄に入らない観察', 2, '例: 両下肢の浮腫は足背から下腿まで、圧痕あり'],
+    ['A', '判断（アセスメント）', 4, '例: 血圧が前回より上昇し、体重も増加していることから…'], ['P', '次回までの計画', 3, '例: 浮腫と体重の推移を観察し、増強すれば主治医に報告する']];
+  function micOk() { return !!(window.SpeechRecognition || window.webkitSpeechRecognition); }
+  function soapNow() { var o = {}; SOAP.forEach(function (k) { var el = document.getElementById('v-' + k[0]); o[k[0]] = el ? el.value.trim() : ''; }); return o; }
+  function soapText(o) { return SOAP.filter(function (k) { return o[k[0]]; }).map(function (k) { return k[0] + '：' + o[k[0]]; }).join('\n'); }
   function nowHM() { var d = new Date(); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
   function fmtDate(v) {
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || '');
@@ -105,6 +111,13 @@
       return { 添付ファイルID: 'FILE-DEMO-' + Math.random().toString(36).slice(2, 8).toUpperCase() };
     };
     // 本番（gas/visit-records）は、LINE のログインから職員の名簿で本人の名前を決め、同行者に出す職員の名前も返す
+    // 本番は gas/visit-records の soapDraft（Cloudflare Workers AI）。見本は決まった文を返す
+    I.demo.soapDraft = function (q) {
+      var talk = String(q.話した内容 || ''), quote = (talk.match(/「[^」]+」/g) || []).join('');
+      return { S: quote || (talk ? talk.split(/[。\n]/)[0] + '。' : '特に訴えなし。'), O: '',
+        A: '（見本）入力されたバイタル・観察に大きな変化はなく、状態は安定している。',
+        P: '現在の看護計画を継続する。' };
+    };
     I.demo.visitMe = function (q, me) { return { 氏名: me.氏名, 職員: (state.options && state.options.職員) || [] }; };
   }
 
@@ -194,6 +207,7 @@
     var restored = !!d;
     d = d || {};
     var v = d.バイタル || {}, o = d.観察 || {}, care = d.ケア || {}, psy = d.精神科記録 || {};
+    var soapD = d.SOAP || (d.観察記録 ? { S: '', O: '', A: d.観察記録, P: '' } : {});
     // 精神科・医療保険は利用者の情報にあれば最初から選ぶ（無ければ医療保険）
     var tags = (c.タグ || []).join(' ');
     var svc = d.サービス内容 || (/保険外/.test(tags) ? '保険外' : '医療保険');
@@ -281,10 +295,19 @@
           field('疼痛スコア（0 痛みなし 〜 10 最も強い）', chipsOf('疼痛', PAIN, o.疼痛スコア != null && o.疼痛スコア !== '' ? [String(o.疼痛スコア)] : [], false, '疼痛スコア'), 'vs-wide') +
         '</div>') +
       K.lab('ケア', 'CARE', true, 'h2') + '<div class="vs-care">' + careHtml + '</div>' +
-      card('観察記録', 'NOTE',
-        '<div class="cl-memo-h"><span></span><button type="button" class="cl-mini" id="v-now">今の時刻を入れる</button></div>' +
-        '<textarea id="v-観察記録" class="cl-input" rows="7" placeholder="様子・変化・対応したことを書いてください">' + esc(d.観察記録 || '') + '</textarea>' +
-        '<p class="cl-memo-f"><span id="v-saved"></span><span id="v-len">' + (d.観察記録 || '').length + '文字</span></p>') +
+      card('観察記録（SOAP）', 'NOTE',
+        '<div class="vs-f vs-row"><span class="vs-l">話した内容・様子</span>' +
+          '<div class="cl-memo-h"><span class="vs-mic-wrap">' + (micOk() ? '<button type="button" class="cl-mini vs-mic" id="v-mic" aria-pressed="false">🎤 話す</button>' : '') + '</span>' +
+            '<button type="button" class="cl-mini" id="v-now">今の時刻を入れる</button></div>' +
+          '<textarea id="v-話した内容" class="cl-input" rows="4" placeholder="' + (micOk() ? '🎤を押して話すか、書いてください' : 'キーボードのマイクで話すか、書いてください') +
+            '&#10;例: 夜トイレに何回も起きて眠れんかったと話す。足がむくんで靴がきついとのこと">' + esc(d.話した内容 || '') + '</textarea></div>' +
+        '<button type="button" class="cl-go vs-ai" id="v-ai">AIで下書きを作る</button>' +
+        '<p class="cl-desc vs-aist" id="v-aist" role="status">上の「話した内容」と、入れたバイタル・観察・ケアから、S・O・A・P の下書きを作ります。名前はAIに送りません。</p>' +
+        SOAP.map(function (k) {
+          return '<label class="vs-f vs-row vs-soap"><span class="vs-l"><b class="vs-soap-k">' + k[0] + '</b>' + esc(k[1]) + '</span>' +
+            '<textarea id="v-' + k[0] + '" class="cl-input" rows="' + k[2] + '" placeholder="' + esc(k[3]) + '">' + esc(soapD[k[0]] || '') + '</textarea></label>';
+        }).join('') +
+        '<p class="cl-memo-f"><span id="v-saved"></span><span id="v-len"></span></p>') +
       '<div id="v-psybox"' + (isPsy ? '' : ' hidden') + '>' + card('精神科', 'PSYCHIATRY', psyHtml, 'vs-psycard') + '</div>' +
       card('写真', 'PHOTO', '<div class="vs-photos" id="v-photos"></div>' +
         '<label class="cl-mini vs-addph"><input type="file" id="v-file" accept="image/*" capture="environment" hidden>写真を撮る・選ぶ</label>' +
@@ -315,12 +338,62 @@
     });
     $('最終排便').addEventListener('change', function () { $('最終排便日').hidden = this.value !== '日付指定'; });
     $('now').addEventListener('click', function () {
-      var m = $('観察記録'), a = m.selectionStart || 0, b = m.selectionEnd || 0, t = m.value;
+      var m = $('話した内容'), a = m.selectionStart || 0, b = m.selectionEnd || 0, t = m.value;
       var ins = (a > 0 && t[a - 1] !== '\n' ? '\n' : '') + nowHM().replace(/^0/, '') + ' ';
       m.value = t.slice(0, a) + ins + t.slice(b); m.focus(); m.selectionStart = m.selectionEnd = a + ins.length;
-      m.dispatchEvent(new Event('input'));
+      m.dispatchEvent(new Event('input', { bubbles: true }));
     });
-    $('観察記録').addEventListener('input', function () { $('len').textContent = this.value.length + '文字'; });
+    // ---- 🎤 話す（ブラウザの音声入力。LINE の中など使えないときはボタンを出さない） ----
+    var rec = null;
+    function stopMic() { if (rec) { try { rec.stop(); } catch (_) {} } }
+    if ($('mic')) $('mic').addEventListener('click', function () {
+      if (rec) { stopMic(); return; }
+      var SR = window.SpeechRecognition || window.webkitSpeechRecognition, ta = $('話した内容'), btn = this;
+      var r;
+      try { r = new SR(); } catch (_) { toast('この画面では音声入力が使えません。キーボードのマイクを使ってください'); return; }
+      r.lang = 'ja-JP'; r.continuous = true; r.interimResults = true;
+      var base = ta.value; if (base && !/[\n。]\s*$/.test(base)) base += '\n';
+      r.onresult = function (e) {
+        var fin = '', mid = '';
+        for (var i = e.resultIndex; i < e.results.length; i++) { if (e.results[i].isFinal) fin += e.results[i][0].transcript; else mid += e.results[i][0].transcript; }
+        if (fin) { base += fin + '。'; }
+        ta.value = base + mid;
+        ta.dispatchEvent(new Event('input', { bubbles: true }));
+      };
+      r.onerror = function (e) { if (e && e.error === 'not-allowed') toast('マイクの使用が許可されていません'); };
+      r.onend = function () { rec = null; btn.textContent = '🎤 話す'; btn.setAttribute('aria-pressed', 'false'); btn.classList.remove('on'); };
+      try { r.start(); } catch (_) { return; }
+      rec = r; btn.textContent = '■ 止める'; btn.setAttribute('aria-pressed', 'true'); btn.classList.add('on');
+    });
+    I.cleanup.push(stopMic);
+    // ---- AIで下書きを作る（GAS の soapDraft → Cloudflare Workers AI） ----
+    var undoSoap = null;
+    $('ai').addEventListener('click', function () {
+      var btn = this, st = $('aist'), x = collect(), p = parts(x);
+      var obsText = [p.vit, p.obs].concat(p.care).concat([x.精神科 ? '精神科訪問看護' : '']).filter(Boolean).join('\n');
+      if (!x.話した内容 && !obsText) { st.textContent = '先に「話した内容」を入れるか、バイタル・観察を入れてください'; st.classList.add('vs-aierr'); return; }
+      btn.disabled = true; btn.textContent = 'AIが下書きを作っています…'; st.classList.remove('vs-aierr');
+      st.textContent = '少し待ってください（10秒くらい）';
+      var g = I.gen;
+      api('soapDraft', { 利用者ID: cur.id, 利用者名: c.氏名 || '', 話した内容: x.話した内容, 観察: obsText }).then(function (r) {
+        if (g !== I.gen) return;
+        undoSoap = {}; SOAP.forEach(function (k) { undoSoap[k[0]] = $(k[0]).value; });
+        SOAP.forEach(function (k) { $(k[0]).value = (r && r[k[0]]) || ''; });
+        st.innerHTML = 'AIの下書きです。<b>話していないことが入っていないか確かめて</b>、違うところは直してください。' +
+          (SOAP.some(function (k) { return undoSoap[k[0]]; }) ? ' <button type="button" class="cl-mini" id="v-undo">前の文に戻す</button>' : '');
+        if ($('undo')) $('undo').addEventListener('click', function () {
+          SOAP.forEach(function (k) { $(k[0]).value = undoSoap[k[0]] || ''; }); st.textContent = '前の文に戻しました'; saveSoon();
+        });
+        saveSoon();
+      }).catch(function (err) {
+        if (g !== I.gen) return;
+        st.textContent = (err && err.message) || 'AIの下書きを作れませんでした。自分で書いてください';
+        st.classList.add('vs-aierr');
+      }).then(function () {
+        if (g !== I.gen) return;
+        btn.disabled = false; btn.textContent = 'AIで下書きを作り直す';
+      });
+    });
     form.addEventListener('input', saveSoon);
     form.addEventListener('change', saveSoon);
     function countCare() {
@@ -373,7 +446,9 @@
           むせ込み: one(form, 'むせ込み'), 疼痛スコア: one(form, '疼痛') === '' ? '' : Number(one(form, '疼痛'))
         },
         ケア: careOut,
-        観察記録: $('観察記録').value.trim(),
+        話した内容: val('話した内容'),
+        SOAP: soapNow(),
+        観察記録: soapText(soapNow()),
         精神科記録: psyOut, GAF: psyOn ? numv('GAF') : ''
       };
     }
