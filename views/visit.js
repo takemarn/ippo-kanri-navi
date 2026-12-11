@@ -284,7 +284,8 @@
       card('観察記録', 'NOTE',
         '<div class="cl-memo-h"><span></span><button type="button" class="cl-mini" id="v-now">今の時刻を入れる</button></div>' +
         '<textarea id="v-観察記録" class="cl-input" rows="7" placeholder="様子・変化・対応したことを書いてください">' + esc(d.観察記録 || '') + '</textarea>' +
-        '<p class="cl-memo-f"><span id="v-saved"></span><span id="v-len">' + (d.観察記録 || '').length + '文字</span></p>') +
+        '<p class="cl-memo-f"><span id="v-saved"></span><span id="v-len">' + (d.観察記録 || '').length + '文字</span></p>' +
+        '<div id="v-hint">' + (I.wordHintsHtml ? I.wordHintsHtml(d.観察記録) : '') + '</div>') +
       '<div id="v-psybox"' + (isPsy ? '' : ' hidden') + '>' + card('精神科', 'PSYCHIATRY', psyHtml, 'vs-psycard') + '</div>' +
       card('写真', 'PHOTO', '<div class="vs-photos" id="v-photos"></div>' +
         '<label class="cl-mini vs-addph"><input type="file" id="v-file" accept="image/*" capture="environment" hidden>写真を撮る・選ぶ</label>' +
@@ -320,7 +321,15 @@
       m.value = t.slice(0, a) + ins + t.slice(b); m.focus(); m.selectionStart = m.selectionEnd = a + ins.length;
       m.dispatchEvent(new Event('input'));
     });
-    $('観察記録').addEventListener('input', function () { $('len').textContent = this.value.length + '文字'; });
+    // 書き方のヒント（views/word-hints.js）。打つのが止まって少ししてから出す
+    var hintT = 0;
+    $('観察記録').addEventListener('input', function () {
+      $('len').textContent = this.value.length + '文字';
+      var t = this.value;
+      clearTimeout(hintT);
+      hintT = setTimeout(function () { if ($('hint') && I.wordHintsHtml) $('hint').innerHTML = I.wordHintsHtml(t); }, 600);
+    });
+    I.cleanup.push(function () { clearTimeout(hintT); });
     form.addEventListener('input', saveSoon);
     form.addEventListener('change', saveSoon);
     function countCare() {
@@ -475,7 +484,8 @@
           line('観察記録', x.観察記録) +
           (x.精神科 ? line('精神科', PSY.filter(function (k) { return x.精神科記録[k]; }).length + '項目' + (x.GAF !== '' ? '　GAF ' + x.GAF + '点' : '')) : '') +
           line('写真', photos.length ? photos.length + '枚' : '') +
-        '</dl><div class="errors" id="v-senderr" role="alert" hidden></div></section>' +
+        '</dl>' + (I.wordHintsHtml ? I.wordHintsHtml(x.観察記録, '観察記録に、書き換えるともっと伝わりやすい言葉があります（このままでも登録できます）') : '') +
+        '<div class="errors" id="v-senderr" role="alert" hidden></div></section>' +
         '<button type="button" class="cl-go" id="v-go">この内容で登録</button>' +
         '<button type="button" class="cl-mini vs-fix" id="v-fix">戻って直す</button>';
       window.scrollTo(0, 0);
