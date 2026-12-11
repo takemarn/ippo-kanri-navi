@@ -17,6 +17,8 @@
  *  スクリプト プロパティ（どれも無くてよい）:
  *    LINE_CHANNEL_ID  LINE ログインチャネルのID。無ければ LIFF ID のハイフンの前の数字（下の DEFAULT_CHANNEL）
  *    PHOTO_FOLDER_ID  写真のフォルダ。setup が作って入れる
+ *    CF_ACCOUNT_ID    Cloudflare のアカウントID（看護記録の SOAP 下書きに使う。無ければ下書きは作れない）
+ *    CF_AI_TOKEN      Cloudflare の APIトークン（Workers AI だけ使える）。GitHub には書かない
  *
  *  画面とのやりとり: POST 本文(JSON, text/plain) { action, idToken, data } → { ok: true, data } / { ok: false, code, message, details?, reason? }
  *    visitMe          → { 氏名, 職員: [同行者に出す名前] }（まだ ○ が無い人は 403 reason: notStaff。data.申請した名前 があれば返す）
@@ -28,6 +30,8 @@
  *    clientRecords    { 利用者ID, 開始日?, 終了日?, 単日?, 文字? } → { 一覧 }（過去の記録。看護・介護・申し送りなど全部）
  *    searchRecords    { 種別?, 開始日?, 終了日?, 単日? } → { 一覧 }（記録検索。種別 ['申し送り'] で全員の申し送り一覧）
  *    visitMonth       { 利用者ID, 年月: 'YYYY-MM' } → { 一覧: [訪問日・時間・職員・バイタル・観察記録] }（報告書の下書き）
+ *    soapDraft        { 利用者ID, 利用者名, 話した内容, 観察 } → { S, O, A, P }（看護記録の SOAP の下書き。Cloudflare Workers AI の無料枠）
+ *                     名前は「利用者A」「職員」に置きかえてから送る。前回の記録はこのシートから読む。中身はログに出さない
  */
 var DEFAULT_CHANNEL = '2012837301'; // config.js の LIFF_ID のハイフンの前（画面から見えてよい値）
 var P = PropertiesService.getScriptProperties();
@@ -91,6 +95,7 @@ function doPost(e) {
       case 'clientRecords': return ok_({ 一覧: records_(data, String(data.利用者ID || '')) });
       case 'searchRecords': return ok_({ 一覧: records_(data, null) });
       case 'visitMonth': return ok_({ 一覧: month_(data) });
+      case 'soapDraft': return ok_(soapDraft_(data));
       default: throw fail_(400, 'この操作は、まだこのアプリではできません');
     }
   } catch (err) {
@@ -397,6 +402,102 @@ function month_(q) {
     out.push(o);
   }
   return out.sort(function (a, b) { return (a.訪問日 + a.開始).localeCompare(b.訪問日 + b.開始); });
+}
+
+// ---------- 看護記録の SOAP 下書き（Cloudflare Workers AI。無料の範囲: 1日 10,000 ニューロン、1回およそ 10） ----------
+var AI_MODEL = '@cf/google/gemma-4-26b-a4b-it';
+var AI_SYSTEM = [
+  'あなたは訪問看護ステーションの経験豊富な看護師です。',
+  '看護師が訪問後に話した内容と、記録の欄に入力済みの観察から、訪問看護記録の文（SOAP形式）の下書きを日本語で作ります。',
+  '決まり:',
+  '- バイタルや観察の欄の数値は、もう記録に残っている。O にくり返して書かない。',
+  '- S: 利用者さん本人や家族の言葉。本人の言葉は「」で書く。なければ「特に訴えなし。」',
+  '- O: 欄に入らない観察のうち、看護師が話した内容に出てくることだけを短く書く。話していない様子（表情・顔色など）を足さない。なければ空文字にする。',
+  '- A: 看護師としての判断。前回と比べた変化や、いつもと違う値があれば、その数字を根拠として使い、なぜそう判断したかがわかる文にする。変化がなければ短く「状態は安定している。」など。',
+  '- P: 次回までの計画。変化や悪化のおそれがあるときは、何を観察するか、どうなったら主治医に報告するかを具体的に書く。変化がなければ「現在の看護計画を継続する。」',
+  '- 医師の指示が必要なこと（水分制限・食事制限・薬の量や時間の変更・新しい処置など）は、勝手に計画に書かない。必要と思えば「主治医に相談する」と書く。',
+  '- 話した内容・観察にないことを作らない。病名や薬の名前を勝手に足さない。「利用者A」はそのまま使い、人の名前を作らない。',
+  '- 看護記録の書き方（〜あり。〜なし。〜している。）で書く。',
+  '- 返事は JSON だけ: {"S":"…","O":"…","A":"…","P":"…"}'
+].join('\n');
+var PREV_COLS = [['体温', '℃'], ['血圧高', ''], ['血圧低', ''], ['脈拍', ''], ['SpO2', '%'], ['呼吸', ''], ['血糖値', ''], ['体重', 'kg'],
+  ['浮腫', ''], ['睡眠', ''], ['排便回数', '回'], ['尿量', 'ml'], ['むせ込み', ''], ['疼痛スコア', '']];
+
+function soapDraft_(d) {
+  var acc = P.getProperty('CF_ACCOUNT_ID'), tok = P.getProperty('CF_AI_TOKEN');
+  if (!acc || !tok) throw fail_(503, 'AIの下書きの設定がまだです。管理者に伝えてください');
+  var talk = String(d.話した内容 || '').slice(0, 2000), obs = String(d.観察 || '').slice(0, 2000);
+  if (!talk.trim() && !obs.trim()) throw fail_(400, '話した内容か観察を入れてから押してください');
+  var names = maskNames_(String(d.利用者名 || ''));
+  var mask = function (t) { names.forEach(function (n) { t = t.split(n[0]).join(n[1]); }); return t; };
+  var user = [
+    '【前回の記録】\n' + (prevVisit_(String(d.利用者ID || '')) || 'なし'),
+    '【今回 欄に入力済みの観察（文にくり返さない）】\n' + (obs || 'なし'),
+    '【看護師が話した内容】\n' + (talk || 'なし')
+  ].join('\n\n');
+  var res;
+  try {
+    res = UrlFetchApp.fetch('https://api.cloudflare.com/client/v4/accounts/' + acc + '/ai/run/' + AI_MODEL, {
+      method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+      headers: { Authorization: 'Bearer ' + tok },
+      payload: JSON.stringify({ messages: [{ role: 'system', content: AI_SYSTEM }, { role: 'user', content: mask(user) }],
+        max_tokens: 1500, temperature: 0.2, chat_template_kwargs: { enable_thinking: false } })
+    });
+  } catch (e) { throw fail_(503, 'AIにつながりませんでした。少し待ってからもう一度押すか、自分で書いてください'); }
+  if (res.getResponseCode() !== 200) {
+    console.error('soapDraft: AI ' + res.getResponseCode()); // 中身は出さない
+    throw fail_(503, res.getResponseCode() === 429 ? '今日のAIの無料の分を使い切りました。自分で書いてください（朝9時に戻ります）'
+      : 'AIの下書きを作れませんでした。少し待ってからもう一度押すか、自分で書いてください');
+  }
+  var text = '';
+  try {
+    var r = JSON.parse(res.getContentText()).result || {};
+    text = typeof r.response === 'string' ? r.response : r.choices && r.choices[0] && r.choices[0].message ? r.choices[0].message.content || '' : '';
+  } catch (e) {}
+  var a = text.indexOf('{'), b = text.lastIndexOf('}'), o = null;
+  if (a >= 0 && b > a) { try { o = JSON.parse(text.slice(a, b + 1)); } catch (e) {} }
+  if (!o || !o.A) throw fail_(503, 'AIの返事をうまく読めませんでした。もう一度押すか、自分で書いてください');
+  var fix = function (t) { return String(t || '').replace(/利用者Aさん|利用者A/g, '本人').trim(); };
+  return { S: fix(o.S), O: fix(o.O), A: fix(o.A), P: fix(o.P) };
+}
+
+// AIに送る前に外す名前: [元の名前, 置きかえ]。長い名前から順に置きかえる
+function maskNames_(client) {
+  var out = [];
+  client = client.trim();
+  if (client) {
+    out.push([client, '利用者A']);
+    var sur = client.split(/[\s　]+/)[0];
+    if (sur && sur !== client && sur.length >= 2) out.push([sur, '利用者A']);
+    var joined = client.replace(/[\s　]+/g, '');
+    if (joined !== client) out.push([joined, '利用者A']);
+  }
+  staff_().forEach(function (s) {
+    var n = String(s.氏名 || '').trim();
+    if (!n) return;
+    out.push([n, '職員']);
+    var j = n.replace(/[\s　]+/g, ''); if (j !== n) out.push([j, '職員']);
+    var sur = n.split(/[\s　]+/)[0]; if (sur && sur !== n && sur.length >= 2) out.push([sur, '職員']);
+  });
+  return out.sort(function (x, y) { return y[0].length - x[0].length; });
+}
+
+// その利用者の いちばん新しい看護記録（数字と SOAP の文）
+function prevVisit_(id) {
+  if (!id) return '';
+  var sh = SpreadsheetApp.getActive().getSheetByName(REC_SHEET);
+  if (!sh || sh.getLastRow() < 2) return '';
+  var rg = sh.getDataRange(), v = rg.getValues(), shown = rg.getDisplayValues(), head = v[0].map(String);
+  var ci = head.indexOf('利用者ID'), di = head.indexOf('訪問日'), si = head.indexOf('開始'), best = -1, bestKey = '';
+  for (var r = 1; r < v.length; r++) {
+    if (String(v[r][ci]) !== id) continue;
+    var key = dayStr_(v[r][di]) + ' ' + String(shown[r][si] || '');
+    if (key > bestKey) { bestKey = key; best = r; }
+  }
+  if (best < 0) return '';
+  var row = v[best], at = function (h) { var i = head.indexOf(h); return i < 0 ? '' : String(row[i] == null ? '' : row[i]); };
+  var nums = PREV_COLS.map(function (c) { var x = at(c[0]); return x === '' ? '' : c[0].replace('血圧高', '血圧上').replace('血圧低', '血圧下') + ' ' + x + c[1]; }).filter(Boolean).join('、');
+  return [dayStr_(row[di]) + '　' + nums, at('観察記録').slice(0, 800)].filter(Boolean).join('\n');
 }
 
 // ---------- 写真（Google ドライブ。このスクリプトが作ったフォルダとファイルだけ） ----------
