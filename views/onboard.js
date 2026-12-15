@@ -208,7 +208,7 @@
       });
     };
     var miss = function (inp) { return NEED.filter(function (k) { return !inp[k]; }); };
-    var mine = function () { return { 入力: demo.me, 提出物: docsOf(demo.me, demo.marks), 足りない: miss(demo.me), 最後の更新: demo.at || '', 管理者: true }; };
+    var mine = function () { return { 入力: demo.me, 提出物: docsOf(demo.me, demo.marks), 足りない: miss(demo.me), 最後の更新: demo.at || '', 管理者: true, 入れ始めた: !!demo.at, 職員: true, 提出待ちの人数: 1 + (demo.at && docsOf(demo.me, demo.marks).some(function (x) { return x.状態 === 'まだ'; }) ? 1 : 0) }; };
     I.demo.onboardGet = function () { return mine(); };
     I.demo.onboardSave = function (q) { demo.me = q; demo.at = I.today() + ' 10:00:00'; return mine(); };
     I.demo.onboardList = function () {

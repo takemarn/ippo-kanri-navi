@@ -32,7 +32,7 @@
  *    clientRecords    { 利用者ID, 開始日?, 終了日?, 単日?, 文字? } → { 一覧 }（過去の記録。看護・介護・申し送りなど全部）
  *    searchRecords    { 種別?, 開始日?, 終了日?, 単日? } → { 一覧 }（記録検索。種別 ['申し送り'] で全員の申し送り一覧）
  *    visitMonth       { 利用者ID, 年月: 'YYYY-MM' } → { 一覧: [訪問日・時間・職員・バイタル・観察記録] }（報告書の下書き）
- *    onboardGet       → { 入力, 提出物: [{ 書類, 状態: まだ|提出済み|不要 }], 足りない, 管理者 }（入職の情報。本人の分。○ が無い人も使える）
+ *    onboardGet       → { 入力, 提出物: [{ 書類, 状態: まだ|提出済み|不要 }], 足りない, 管理者, 入れ始めた, 職員, 提出待ちの人数（管理者だけ） }（入職の情報。本人の分。○ が無い人も使える）
  *    onboardSave      { 氏名, ふりがな, … 口座名義 } → onboardGet と同じ（本人が入れる・直す。提出の欄は変えない）
  *    onboardList      → { 一覧: [{ LINEID, 氏名, 職種, 入社日, まだ: [書類], 足りない: [項目] }] }（管理者だけ）
  *    onboardDetail    { LINEID } → その人の入力と提出物（管理者だけ）
@@ -641,8 +641,13 @@ function obView_(o, admin) {
   return { 入力: input, 提出物: o ? obDocs_(o) : obDocs_({}), 足りない: obMissing_(input), 最後の更新: o ? o.最後の更新 : '', 管理者: !!admin };
 }
 function onboardGet_(v) {
-  var o = obRows_(obSheet_()).filter(function (x) { return x['LINE ID'] === v.sub; })[0];
-  return obView_(o, obAdmin_(v));
+  var rows = obRows_(obSheet_()), o = rows.filter(function (x) { return x['LINE ID'] === v.sub; })[0];
+  var me = staff_().filter(function (x) { return x.LINEID === v.sub; })[0], admin = !!(me && me.使える && me.管理者);
+  var r = obView_(o, admin);
+  r.入れ始めた = !!o; // ホームの「今やること」: 入れ始めた人は残りを、まだの人は職員（○）でなければ「入れてください」を出す
+  r.職員 = !!(me && me.使える);
+  if (admin) r.提出待ちの人数 = rows.filter(function (x) { return obDocs_(x).some(function (d) { return d.状態 === 'まだ'; }); }).length;
+  return r;
 }
 function onboardSave_(v, d) {
   var errs = [], val = {};
