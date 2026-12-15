@@ -40,6 +40,52 @@
     '気管カニューレ交換・管理', '人工呼吸器管理', 'CAPDのかん流液交換・管理', '緩和ケア', '注射、点滴、管理', '浣腸', '摘便', '検査補助', '血糖測定'];
   var PSY = ['生活リズムの確立', '家事能力、社会技能等の獲得', '対人関係の改善（家族含む）', '社会資源活用の支援',
     '薬物療法継続への援助', '身体合併症の発症・悪化の防止', 'その他'];
+  // 病気ごとの観察: [名前, 既往歴でこの病気とみなす言葉, 項目]。項目は [名前, 種類, 選ぶもの]
+  //   種類 one=1つ選ぶ / multi=いくつでも / text=一言 / num=数字 / time=時刻
+  //   既往歴（利用者情報の「医療保険情報」）にあれば最初から出す。前に選んだ病気も覚えておく
+  var DZ = [
+    ['パーキンソン病', /パーキンソン/, [
+      ['振戦（ふるえ）', 'one', ['なし', '軽度', '中等度', '強い']], ['ふるえの部位', 'multi', ['右手', '左手', '右下肢', '左下肢', 'あご・口']],
+      ['固縮・動きにくさ', 'one', ['なし', 'あり']], ['歩行', 'one', ['安定', '小刻み・すくみ足あり', '介助が必要']],
+      ['転倒', 'one', ['なし', '前回訪問から転倒あり']], ['薬の効き', 'one', ['効いている（on）', '切れている（off）', 'わからない']],
+      ['最後に薬を飲んだ時間', 'time'], ['ジスキネジア（勝手に動く）', 'one', ['なし', 'あり']],
+      ['臥位の血圧', 'text', '例: 130/80'], ['立位の血圧', 'text', '例: 100/60'], ['幻覚・妄想', 'one', ['なし', 'あり']]]],
+    ['がん', /癌|がん|ガン|悪性|腫瘍|肉腫|白血病|リンパ腫|骨髄腫/, [
+      ['痛みの部位', 'text', '例: 腰、右わき腹'], ['痛みの性質', 'multi', ['ズキズキ', 'ジンジン・しびれ', '重い・鈍い', 'その他']],
+      ['レスキュー薬', 'one', ['使っていない', '使った']], ['レスキューの回数（前回訪問から）', 'num', '回'],
+      ['吐き気・嘔吐', 'one', ['なし', '吐き気あり', '嘔吐あり']], ['食欲・食事量', 'one', ['全量', '半分くらい', '少し', '食べられない']],
+      ['だるさ', 'one', ['なし', 'あり', '強い']], ['息苦しさ', 'one', ['なし', '動くとある', 'じっとしていてもある']],
+      ['皮膚・褥瘡', 'one', ['問題なし', '発赤あり', '褥瘡あり']], ['本人の気持ち・不安', 'text', '例: 家で過ごしたいと話す'],
+      ['家族の様子', 'text', '例: 夜間の介護で疲れていると話す']]],
+    ['認知症', /認知症|アルツハイマー|レビー|前頭側頭/, [
+      ['会話・理解', 'one', ['いつもと同じ', 'つじつまが合わないことが増えた']], ['日時・場所の理解', 'one', ['わかっている', 'あいまい', 'わからない']],
+      ['気持ちの様子', 'one', ['穏やか', '落ち込み・意欲低下', 'イライラ・興奮']], ['歩き回る・落ち着かない', 'one', ['なし', 'あり']],
+      ['歩き回る時間帯', 'text', '例: 夕方'], ['ケアの受け入れ', 'one', ['受け入れ良好', '声かけで受け入れ', '受け入れにくい']],
+      ['昼夜逆転', 'one', ['なし', 'あり']], ['食事量', 'one', ['全量', '半分', '少し']],
+      ['排泄の失敗', 'multi', ['なし', '尿失禁あり', '便失禁あり']], ['薬の飲み忘れ', 'one', ['なし', 'あり']],
+      ['転倒', 'one', ['なし', '前回訪問から転倒あり']], ['家族の様子', 'text', '例: 夜に起こされて眠れないと話す']]]
+  ];
+  // 病気ごとの観察を1つの文に（シート・確認・AIに渡す）
+  function dzText(o) {
+    return DZ.filter(function (z) { return o && o[z[0]]; }).map(function (z) {
+      var v = o[z[0]], t = z[2].map(function (it) {
+        var x = v[it[0]];
+        if (x == null || x === '' || (Array.isArray(x) && !x.length)) return '';
+        return it[0] + ' ' + (Array.isArray(x) ? x.join('・') : x) + (it[1] === 'num' ? it[2] : '');
+      }).filter(Boolean);
+      return t.length ? z[0] + '：' + t.join('、') : '';
+    }).filter(Boolean).join('\n');
+  }
+  function dzHtml(z, zi, saved) {
+    saved = saved || {};
+    return '<div class="vs-dz" data-dz="' + zi + '">' + z[2].map(function (it, i) {
+      var name = 'dz' + zi + '-' + i, v = saved[it[0]];
+      if (it[1] === 'one' || it[1] === 'multi') return field(it[0], chipsOf(name, it[2], v ? [].concat(v) : [], it[1] === 'multi', it[0]), 'vs-wide');
+      if (it[1] === 'num') return field(it[0], num(name, v, it[2]));
+      if (it[1] === 'time') return field(it[0], '<input type="time" id="v-' + name + '" class="cl-input" value="' + esc(v || '') + '">');
+      return field(it[0], '<input id="v-' + name + '" class="cl-input" autocomplete="off" placeholder="' + esc(it[2] || '') + '" value="' + esc(v || '') + '">', 'vs-wide');
+    }).join('') + '</div>';
+  }
   // バイタル: [送る名前, 画面の名前, 単位, 測定不可を付けるか, 入れられる範囲（外は入力ミスとして止める）, いつもの範囲（外は確認で黄色）, 小数]
   var VITALS = [
     ['体温', '体温', '℃', false, [30, 45], [35, 37.5], true],
@@ -69,6 +115,14 @@
     return Number(m[2]) + '月' + Number(m[3]) + '日（' + '日月火水木金土'.charAt(d.getDay()) + '）';
   }
   function store(k, v) { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || 'null'); localStorage.setItem(k, JSON.stringify(v)); } catch (_) { return null; } }
+  // 利用者情報（前に読んだもの）の既往歴から、病気ごとの観察を選ぶ
+  function dzFromHistory(cur) {
+    var hist = '';
+    if (cur.infoId === cur.id && Array.isArray(cur.info)) cur.info.forEach(function (cat) {
+      (cat.項目 || []).forEach(function (f) { if (f.項目 === '既往歴') hist += ' ' + f.値; });
+    });
+    return hist ? DZ.filter(function (z) { return z[1].test(hist); }).map(function (z) { return z[0]; }) : null;
+  }
   function chipsOf(name, list, sel, multi, label) { return K.chips(name, list, sel || [], multi, label); }
   function yn(name, v) { return chipsOf(name, ['無', '有'], v ? [v] : [], false); }
   function field(label, inner, cls) { return '<div class="vs-f' + (cls ? ' ' + cls : '') + '"><span class="vs-l">' + esc(label) + '</span>' + inner + '</div>'; }
@@ -213,6 +267,8 @@
     var svc = d.サービス内容 || (/保険外/.test(tags) ? '保険外' : '医療保険');
     var isPsy = d.精神科 != null ? d.精神科 : /精神/.test(tags);
     var usedProc = store(pkey) || [];
+    var zkey = 'ippo.visit.dz.' + cur.id, dzD = d.病気ごとの観察 || {};
+    var dzOn = d.病気 || store(zkey) || dzFromHistory(cur) || [];
     var procSel = care.医療の実施 || [];
     var firstProc = PROC.filter(function (p) { return usedProc.indexOf(p) >= 0 || procSel.indexOf(p) >= 0; });
     var restProc = PROC.filter(function (p) { return firstProc.indexOf(p) < 0; });
@@ -294,6 +350,12 @@
           field('むせ込み', yn('むせ込み', o.むせ込み)) +
           field('疼痛スコア（0 痛みなし 〜 10 最も強い）', chipsOf('疼痛', PAIN, o.疼痛スコア != null && o.疼痛スコア !== '' ? [String(o.疼痛スコア)] : [], false, '疼痛スコア'), 'vs-wide') +
         '</div>') +
+      card('病気ごとの観察', 'DISEASE',
+        field('この方の病気', chipsOf('dz', DZ.map(function (z) { return z[0]; }), dzOn, true, 'この方の病気'), 'vs-wide') +
+        '<p class="cl-desc" id="v-dzhint">' + (dzOn.length ? '選んだ病気の観察を出しています。' : '既往歴に当てはまる病気があれば、ここに出ます。選んで出すこともできます。') + '</p>' +
+        DZ.map(function (z, zi) {
+          return '<div id="v-dzbox' + zi + '"' + (dzOn.indexOf(z[0]) >= 0 ? '' : ' hidden') + '><h3 class="vs-dzh">' + esc(z[0]) + '</h3>' + dzHtml(z, zi, dzD[z[0]]) + '</div>';
+        }).join('')) +
       K.lab('ケア', 'CARE', true, 'h2') + '<div class="vs-care">' + careHtml + '</div>' +
       card('観察記録（SOAP）', 'NOTE',
         '<div class="vs-f vs-row"><span class="vs-l">話した内容・様子</span>' +
@@ -318,12 +380,28 @@
     K.fillPhotos();
 
     var form = $('form');
+    // 病気ごとの観察: まだ選んでいなければ、利用者情報の既往歴を読んで選ぶ（読めなくても記録は書ける）
+    if (!d.病気 && !store(zkey) && !dzOn.length) {
+      var g0 = I.gen;
+      api('clientInfo', { 利用者ID: cur.id }).then(function (r) {
+        if (g0 !== I.gen || !$('form')) return;
+        cur.info = r.カテゴリ; cur.infoId = cur.id;
+        var on = dzFromHistory(cur) || [];
+        if (!on.length || K.readChips(form, 'dz').length) return;
+        form.querySelectorAll('[data-chips="dz"] .cl-chip').forEach(function (b) {
+          var hit = on.indexOf(b.dataset.v) >= 0; b.classList.toggle('on', hit); b.setAttribute('aria-pressed', String(hit));
+        });
+        DZ.forEach(function (z, zi) { $('dzbox' + zi).hidden = on.indexOf(z[0]) < 0; });
+        $('dzhint').textContent = '既往歴から「' + on.join('・') + '」の観察を出しています。';
+      }).catch(function () {});
+    }
     // ---- 押したとき ----
     K.trackClicks(function (e) {
       if (e.target.closest('.cl-chip') && form.contains(e.target)) {
         K.onChipTap(e);
         var g = e.target.closest('[data-chips]').dataset.chips;
         if (g === 'psy') $('psybox').hidden = !K.readChips(form, 'psy').length;
+        if (g === 'dz') { var on = K.readChips(form, 'dz'); DZ.forEach(function (z, zi) { $('dzbox' + zi).hidden = on.indexOf(z[0]) < 0; }); store(zkey, on); }
         if (g.indexOf('care-') === 0) countCare();
         saveSoon();
       }
@@ -370,7 +448,7 @@
     var undoSoap = null;
     $('ai').addEventListener('click', function () {
       var btn = this, st = $('aist'), x = collect(), p = parts(x);
-      var obsText = [p.vit, p.obs].concat(p.care).concat([x.精神科 ? '精神科訪問看護' : '']).filter(Boolean).join('\n');
+      var obsText = [p.vit, p.obs, p.dz].concat(p.care).concat([x.精神科 ? '精神科訪問看護' : '']).filter(Boolean).join('\n');
       if (!x.話した内容 && !obsText) { st.textContent = '先に「話した内容」を入れるか、バイタル・観察を入れてください'; st.classList.add('vs-aierr'); return; }
       btn.disabled = true; btn.textContent = 'AIが下書きを作っています…'; st.classList.remove('vs-aierr');
       st.textContent = '少し待ってください（10秒くらい）';
@@ -446,11 +524,29 @@
           むせ込み: one(form, 'むせ込み'), 疼痛スコア: one(form, '疼痛') === '' ? '' : Number(one(form, '疼痛'))
         },
         ケア: careOut,
+        病気: K.readChips(form, 'dz'),
+        病気ごとの観察: dzNow(),
+        病気ごとの観察文: dzText(dzNow()),
         話した内容: val('話した内容'),
         SOAP: soapNow(),
         観察記録: soapText(soapNow()),
         精神科記録: psyOut, GAF: psyOn ? numv('GAF') : ''
       };
+    }
+    function dzNow() {
+      var on = K.readChips(form, 'dz'), out = {};
+      DZ.forEach(function (z, zi) {
+        if (on.indexOf(z[0]) < 0) return;
+        var o = {};
+        z[2].forEach(function (it, i) {
+          var name = 'dz' + zi + '-' + i;
+          if (it[1] === 'one') o[it[0]] = one(form, name);
+          else if (it[1] === 'multi') o[it[0]] = K.readChips(form, name);
+          else { var el = $(name); o[it[0]] = el ? el.value.trim() : ''; }
+        });
+        out[z[0]] = o;
+      });
+      return out;
     }
     var saveT = 0;
     function saveSoon() {
@@ -525,13 +621,13 @@
       var careList = [];
       CARE.forEach(function (g) { if (x.ケア[g[0]].length) careList.push(g[0] + '：' + x.ケア[g[0]].join('・')); });
       if (x.ケア.医療の実施.length) careList.push('医療の実施：' + x.ケア.医療の実施.join('・'));
-      return { vit: vit, obs: obs, care: careList };
+      return { vit: vit, obs: obs, care: careList, dz: x.病気ごとの観察文 || '' };
     }
     // 過去の記録（記録一覧）にそのまま出せる文。GAS は 種別「看護記録」の記録として メモ に入れる
     function memoText(x) {
       var p = parts(x);
       return [x.開始 + '〜' + x.終了 + '　' + x.サービス内容 + (x.精神科 ? '（精神科）' : '') + (x.緊急訪問 ? '　緊急訪問' : '') + (x.同行者.length ? '　同行: ' + x.同行者.join('、') : ''),
-        p.vit, p.obs].concat(p.care).concat([x.観察記録]).filter(Boolean).join('\n');
+        p.vit, p.obs, p.dz].concat(p.care).concat([x.観察記録]).filter(Boolean).join('\n');
     }
     function showConfirm(x, notes) {
       var p = parts(x), vit = p.vit, obs = p.obs, careList = p.care;
@@ -545,7 +641,7 @@
           line('訪問', fmtDate(x.訪問日) + '　' + x.開始 + '〜' + x.終了 + (x.緊急訪問 ? '　緊急' : '')) +
           line('サービス', x.サービス内容 + (x.精神科 ? '（精神科）' : '')) +
           line('職員', [x.職員名].concat(x.同行者).join('、')) +
-          line('バイタル', vit) + line('観察', obs) +
+          line('バイタル', vit) + line('観察', obs) + line('病気ごとの観察', p.dz) +
           (careList.length ? '<dt>ケア</dt><dd>' + careList.map(esc).join('<br>') + '</dd>' : '') +
           line('観察記録', x.観察記録) +
           (x.精神科 ? line('精神科', PSY.filter(function (k) { return x.精神科記録[k]; }).length + '項目' + (x.GAF !== '' ? '　GAF ' + x.GAF + '点' : '')) : '') +
