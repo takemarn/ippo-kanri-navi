@@ -92,6 +92,17 @@
     ['てんかん', /てんかん/, [
       ['発作', 'one', ['なし', '前回訪問から発作あり']], ['発作の様子', 'text', '例: 1分ほど全身がつっぱった'],
       ['薬', 'one', ['指示どおり', '飲み忘れあり']]]],
+    ['多発性硬化症', /多発性硬化/, [
+      ['しびれ・感覚の変化', 'one', ['なし', 'あり']], ['力の入りにくさ', 'one', ['なし', 'あり']], ['力の入りにくい部位', 'text', '例: 右足'],
+      ['見えにくさ', 'one', ['なし', 'あり']], ['歩行', 'one', ['安定', 'ふらつき', '介助が必要']],
+      ['排尿', 'one', ['問題なし', '頻尿・急な尿意', '出にくい・残尿感']],
+      ['暑さや入浴のあとに症状が強くなる', 'one', ['なし', 'あり']],
+      ['新しい症状が丸1日以上続いている', 'one', ['なし', 'あり（主治医へ）']]]],
+    ['統合失調症', /統合失調/, [
+      ['服薬', 'one', ['飲めている', '飲み忘れあり', '拒否']], ['幻聴・妄想', 'one', ['なし', 'あり', '増えている']],
+      ['会話のまとまり・表情', 'one', ['いつも通り', 'いつもと違う']], ['食事・生活リズム', 'one', ['保てている', '乱れている']],
+      ['部屋の様子', 'one', ['いつも通り', '散らかりが増えた', 'ゴミ・食べ残しがたまっている']],
+      ['薬の副作用', 'multi', ['なし', 'ふるえ・こわばり', 'そわそわして落ち着かない', '便秘・口の渇き']]]],
     ['肝臓の病気', /肝硬変|肝不全|肝炎/, [
       ['黄疸（目や皮膚が黄色い）', 'one', ['なし', 'あり']], ['おなかの張り', 'one', ['なし', 'あり']],
       ['ぼんやり・眠そう', 'one', ['なし', 'あり']]]]
@@ -197,10 +208,11 @@
     };
     // 本番（gas/visit-records）は、LINE のログインから職員の名簿で本人の名前を決め、同行者に出す職員の名前も返す
     // 本番は gas/visit-records の visitLast（その利用者のいちばん新しい看護記録のケア）。見本は決まったケアを返す
-    I.demo.visitLast = function () {
-      var d = new Date(Date.now() - 86400000), p = function (n) { return ('0' + n).slice(-2); };
+    I.demo.visitLast = function (q) {
+      var d = new Date(Date.now() - 86400000), p = function (n) { return ('0' + n).slice(-2); }, home = /^KP-/.test(String((q || {}).利用者ID || ''));
       return { 訪問日: d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()),
-        ケア: { 清拭: ['全身'], 洗面等: ['口腔ケア'], 服薬介助: ['服薬確認'], 医療の実施: [] } };
+        ケア: { 清拭: ['全身'], 洗面等: ['口腔ケア'], 服薬介助: ['服薬確認'], 医療の実施: [] },
+        病気: home ? ['多発性硬化症', '統合失調症'] : [], 精神科: home };
     };
     // 本番は gas/visit-records の soapDraft（Cloudflare Workers AI）。見本は決まった文を返す
     I.demo.soapDraft = function (q) {
@@ -432,7 +444,21 @@
     if (!restored) {
       var g1 = I.gen;
       api('visitLast', { 利用者ID: cur.id }).then(function (r) {
-        if (g1 !== I.gen || !$('form') || !r || !r.ケア) return;
+        if (g1 !== I.gen || !$('form') || !r) return;
+        // 前回の病気・精神科: まだ何も選んでいなければ、前回と同じにする（居宅の方は既往歴が無いため）
+        if ((r.病気 || []).length && !K.readChips(form, 'dz').length) {
+          form.querySelectorAll('[data-chips="dz"] .cl-chip').forEach(function (b) {
+            var hit = r.病気.indexOf(b.dataset.v) >= 0; b.classList.toggle('on', hit); b.setAttribute('aria-pressed', String(hit));
+          });
+          var on = K.readChips(form, 'dz');
+          DZ.forEach(function (z, zi) { $('dzbox' + zi).hidden = on.indexOf(z[0]) < 0; });
+          if (on.length) { store(zkey, on); $('dzhint').textContent = '前回の記録から「' + on.join('・') + '」の観察を出しています。'; }
+        }
+        if (r.精神科 && d.精神科 == null && !K.readChips(form, 'psy').length) {
+          var pb = form.querySelector('[data-chips="psy"] .cl-chip');
+          if (pb) { pb.classList.add('on'); pb.setAttribute('aria-pressed', 'true'); $('psybox').hidden = false; }
+        }
+        if (!r.ケア) return;
         var n = 0;
         Object.keys(r.ケア).forEach(function (k) {
           (r.ケア[k] || []).forEach(function (item) {
