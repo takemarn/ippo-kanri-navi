@@ -30,6 +30,7 @@
  *    clientRecords    { 利用者ID, 開始日?, 終了日?, 単日?, 文字? } → { 一覧 }（過去の記録。看護・介護・申し送りなど全部）
  *    searchRecords    { 種別?, 開始日?, 終了日?, 単日? } → { 一覧 }（記録検索。種別 ['申し送り'] で全員の申し送り一覧）
  *    visitMonth       { 利用者ID, 年月: 'YYYY-MM' } → { 一覧: [訪問日・時間・職員・バイタル・観察記録] }（報告書の下書き）
+ *    visitLast        { 利用者ID } → { 訪問日, ケア: { 清拭: [], …, 医療の実施: [] } }（前回のケアを引き継ぐ。無ければ {}）
  *    soapDraft        { 利用者ID, 利用者名, 話した内容, 観察 } → { S, O, A, P }（看護記録の SOAP の下書き。Cloudflare Workers AI の無料枠）
  *                     名前は「利用者A」「職員」に置きかえてから送る。前回の記録はこのシートから読む。中身はログに出さない
  */
@@ -97,6 +98,7 @@ function doPost(e) {
       case 'searchRecords': return ok_({ 一覧: records_(data, null) });
       case 'visitMonth': return ok_({ 一覧: month_(data) });
       case 'soapDraft': return ok_(soapDraft_(data));
+      case 'visitLast': return ok_(visitLast_(String(data.利用者ID || '')));
       default: throw fail_(400, 'この操作は、まだこのアプリではできません');
     }
   } catch (err) {
@@ -483,11 +485,11 @@ function maskNames_(client) {
   return out.sort(function (x, y) { return y[0].length - x[0].length; });
 }
 
-// その利用者の いちばん新しい看護記録（数字と SOAP の文）
-function prevVisit_(id) {
-  if (!id) return '';
+// その利用者の いちばん新しい看護記録の行（無ければ null）
+function lastRow_(id) {
+  if (!id) return null;
   var sh = SpreadsheetApp.getActive().getSheetByName(REC_SHEET);
-  if (!sh || sh.getLastRow() < 2) return '';
+  if (!sh || sh.getLastRow() < 2) return null;
   var rg = sh.getDataRange(), v = rg.getValues(), shown = rg.getDisplayValues(), head = v[0].map(String);
   var ci = head.indexOf('利用者ID'), di = head.indexOf('訪問日'), si = head.indexOf('開始'), best = -1, bestKey = '';
   for (var r = 1; r < v.length; r++) {
@@ -495,10 +497,27 @@ function prevVisit_(id) {
     var key = dayStr_(v[r][di]) + ' ' + String(shown[r][si] || '');
     if (key > bestKey) { bestKey = key; best = r; }
   }
-  if (best < 0) return '';
-  var row = v[best], at = function (h) { var i = head.indexOf(h); return i < 0 ? '' : String(row[i] == null ? '' : row[i]); };
+  return best < 0 ? null : { head: head, row: v[best], day: dayStr_(v[best][di]) };
+}
+// 前回のケア（画面がうすい色で出し、今日もしたものだけタップで確定する）
+function visitLast_(id) {
+  var L = lastRow_(id);
+  if (!L) return {};
+  var care = {};
+  CARE.forEach(function (k) {
+    var i = L.head.indexOf(k);
+    care[k] = i < 0 ? [] : String(L.row[i] || '').split('、').map(function (x) { return x.trim(); }).filter(Boolean);
+  });
+  return { 訪問日: L.day, ケア: care };
+}
+
+// その利用者の いちばん新しい看護記録（数字と SOAP の文）
+function prevVisit_(id) {
+  var L = lastRow_(id);
+  if (!L) return '';
+  var at = function (h) { var i = L.head.indexOf(h); return i < 0 ? '' : String(L.row[i] == null ? '' : L.row[i]); };
   var nums = PREV_COLS.map(function (c) { var x = at(c[0]); return x === '' ? '' : c[0].replace('血圧高', '血圧上').replace('血圧低', '血圧下') + ' ' + x + c[1]; }).filter(Boolean).join('、');
-  return [dayStr_(row[di]) + '　' + nums, at('病気ごとの観察').slice(0, 600), at('観察記録').slice(0, 800)].filter(Boolean).join('\n');
+  return [L.day + '　' + nums, at('病気ごとの観察').slice(0, 600), at('観察記録').slice(0, 800)].filter(Boolean).join('\n');
 }
 
 // ---------- 写真（Google ドライブ。このスクリプトが作ったフォルダとファイルだけ） ----------

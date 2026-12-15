@@ -91,3 +91,7 @@ textarea.rp-text { min-height: 260px; font-size: 15px; line-height: 1.7; }
 /* 病気ごとの観察 */
 .vs-dzh { margin: 14px 0 6px; font-size: 14px; color: #2448b8; border-top: 1px dashed #d6def0; padding-top: 10px; }
 .vs-dz { display: flex; flex-direction: column; gap: 10px; }
+
+/* 前回のケア（点線。タップで確定） */
+.vs-prevnote { background: #fff8e6; border-radius: 10px; padding: 8px 10px; color: #6b4e00; }
+.cl-chip.vs-prev:not(.on) { border-style: dashed; border-color: #c9a227; background: #fffaf0; color: #8a6d00; }
