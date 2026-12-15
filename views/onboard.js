@@ -1,5 +1,5 @@
 /* 入職の情報（#onboard と #onboard-admin）
-   #onboard … 新しく入る人が LINE から開いて、自分で入れる（職員シートの ○ はまだ無くてよい）。
+   #onboard … メニュー「相談AI」（#portal）の「入職の情報」から。新しく入る人が LINE から開いて、自分で入れる（職員シートの ○ はまだ無くてよい）。
               上に「まだ出していないもの」（紙でもらう書類）を出す。管理者が「提出済み」にすると、ここから消える。
    #onboard-admin … 管理者だけ。入った人の一覧、1人ずつの中身、紙を「提出済み／いらない」にする。
    マイナンバー・扶養控除申告書などは紙でもらう（番号はアプリに入れない）。ここに残すのは「提出済みか」だけ。
@@ -43,7 +43,7 @@
 
   // ---------- 本人: #onboard ----------
   function view() {
-    app.innerHTML = K.shell('入職の情報', 'はじめに1回だけ入れてください。あとから直すこともできます。', '#menu', '<div id="ob-body">' + K.skel('読み込み中...', 3, 'field') + '</div>');
+    app.innerHTML = K.shell('入職の情報', 'はじめに1回だけ入れてください。あとから直すこともできます。', '#portal', '<div id="ob-body">' + K.skel('読み込み中...', 3, 'field') + '</div>');
     var g = I.gen;
     api('onboardGet', {}).then(function (r) { if (g === I.gen) form(r); }).catch(function (e) {
       if (g !== I.gen) return;
