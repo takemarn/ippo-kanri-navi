@@ -69,7 +69,8 @@ var COLS = [
   CARE.map(function (k) { return [k, function (d) { return list_((d.ケア || {})[k]); }]; }),
   [['環境整備その他', function (d) { return (d.ケア || {}).環境整備その他; }],
     ['医療の実施メモ', function (d) { return (d.ケア || {}).医療の実施メモ; }],
-    ['観察記録', function (d) { return d.観察記録; }]],
+    ['観察記録', function (d) { return d.観察記録; }],
+    ['病気ごとの観察', function (d) { return d.病気ごとの観察文; }]],
   PSY.map(function (k) { return ['精神科：' + k, function (d) { return (d.精神科記録 || {})[k]; }]; }),
   [['GAF', function (d) { return d.GAF; }],
     ['写真', function (d) { return (d._photos || []).join('\n'); }],
@@ -497,7 +498,7 @@ function prevVisit_(id) {
   if (best < 0) return '';
   var row = v[best], at = function (h) { var i = head.indexOf(h); return i < 0 ? '' : String(row[i] == null ? '' : row[i]); };
   var nums = PREV_COLS.map(function (c) { var x = at(c[0]); return x === '' ? '' : c[0].replace('血圧高', '血圧上').replace('血圧低', '血圧下') + ' ' + x + c[1]; }).filter(Boolean).join('、');
-  return [dayStr_(row[di]) + '　' + nums, at('観察記録').slice(0, 800)].filter(Boolean).join('\n');
+  return [dayStr_(row[di]) + '　' + nums, at('病気ごとの観察').slice(0, 600), at('観察記録').slice(0, 800)].filter(Boolean).join('\n');
 }
 
 // ---------- 写真（Google ドライブ。このスクリプトが作ったフォルダとファイルだけ） ----------

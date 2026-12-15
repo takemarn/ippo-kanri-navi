@@ -87,3 +87,7 @@ textarea.rp-text { min-height: 260px; font-size: 15px; line-height: 1.7; }
 .vs-aist.vs-aierr { color: #b42318; }
 .vs-soap .vs-l { display: flex; align-items: center; gap: 8px; }
 .vs-soap-k { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 8px; background: #e8f0ff; color: #2448b8; font-size: 13px; }
+
+/* 病気ごとの観察 */
+.vs-dzh { margin: 14px 0 6px; font-size: 14px; color: #2448b8; border-top: 1px dashed #d6def0; padding-top: 10px; }
+.vs-dz { display: flex; flex-direction: column; gap: 10px; }
