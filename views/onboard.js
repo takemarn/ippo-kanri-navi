@@ -1,8 +1,8 @@
 /* 入職の情報（#onboard と #onboard-admin）
    #onboard … 新しく入る人が LINE から開いて、自分で入れる（職員シートの ○ はまだ無くてよい）。
-              上に「まだ出していないもの」（紙でもらう書類）を出す。管理者が受け取ると、ここから消える。
-   #onboard-admin … 管理者だけ。入った人の一覧、1人ずつの中身、紙を「受け取った／いらない」にする。
-   マイナンバー・扶養控除申告書などは紙でもらう（番号はアプリに入れない）。ここに残すのは「受け取ったか」だけ。
+              上に「まだ出していないもの」（紙でもらう書類）を出す。管理者が「提出済み」にすると、ここから消える。
+   #onboard-admin … 管理者だけ。入った人の一覧、1人ずつの中身、紙を「提出済み／いらない」にする。
+   マイナンバー・扶養控除申告書などは紙でもらう（番号はアプリに入れない）。ここに残すのは「提出済みか」だけ。
    保存先は看護記録とは別の、管理者だけが開けるスプレッドシート（gas/visit-records の setupOnboard が作る）
    GAS: onboardGet / onboardSave / onboardList / onboardDetail / onboardMark（gas/visit-records） */
 (function () {
@@ -33,9 +33,9 @@
   // 紙でもらう書類の箱（本人の画面）
   function docsBox(docs) {
     var left = docs.filter(function (x) { return x.状態 === 'まだ'; });
-    if (!left.length) return '<section class="cl-card ob-docs done"><p><span aria-hidden="true">✓</span> 紙で出すものは、すべて受け取りました。</p></section>';
+    if (!left.length) return '<section class="cl-card ob-docs done"><p><span aria-hidden="true">✓</span> 紙で出すものは、すべて提出済みです。</p></section>';
     return '<section class="cl-card ob-docs">' + K.lab('まだ出していないもの', 'PAPERS', false, 'h2') +
-      '<p class="cl-desc">紙（コピー）で、管理者に手渡ししてください。受け取ると、ここから消えます。</p><ul>' +
+      '<p class="cl-desc">紙（コピー）で、管理者に手渡ししてください。提出済みになると、ここから消えます。</p><ul>' +
       left.map(function (x) {
         return '<li>' + esc(x.書類) + (x.書類 === '前の職場の源泉徴収票' ? '<small>今年、前の職場でお給料をもらった人</small>' : '') + '</li>';
       }).join('') + '</ul></section>';
@@ -144,7 +144,7 @@
 
   // ---------- 管理者: #onboard-admin ----------
   function viewAdmin() {
-    app.innerHTML = K.shell('入職の情報の一覧', '紙を受け取ったら「受け取った」を押してください。本人の画面から消えます。', '#onboard', '<div id="oba-body">' + K.skel('読み込み中...', 3) + '</div>');
+    app.innerHTML = K.shell('入職の情報の一覧', '紙を受け取ったら「提出済み」を押してください。本人の画面から消えます。', '#onboard', '<div id="oba-body">' + K.skel('読み込み中...', 3) + '</div>');
     var g = I.gen;
     api('onboardList', {}).then(function (r) {
       if (g !== I.gen) return;
@@ -174,9 +174,9 @@
     }).join('');
     d.querySelector('.oba-detail').innerHTML =
       K.lab('紙でもらうもの', 'PAPERS', false, 'h3') + '<ul class="oba-docs">' + (r.提出物 || []).map(function (x) {
-        var st = x.状態 === '受け取り済み' ? '受け取り済み（' + md(x.日付) + '）' : x.状態;
+        var st = x.状態 === '提出済み' ? '提出済み（' + md(x.日付) + '）' : x.状態;
         return '<li class="' + (x.状態 === 'まだ' ? 'wait' : 'ok') + '"><span>' + esc(x.書類) + '<small>' + esc(st) + '</small></span>' +
-          (x.状態 === 'まだ' ? '<button type="button" class="cl-chip" data-mark="受け取り済み" data-doc="' + esc(x.書類) + '">受け取った</button>' +
+          (x.状態 === 'まだ' ? '<button type="button" class="cl-chip" data-mark="提出済み" data-doc="' + esc(x.書類) + '">提出済み</button>' +
             '<button type="button" class="cl-chip" data-mark="不要" data-doc="' + esc(x.書類) + '">いらない</button>'
             : '<button type="button" class="cl-chip" data-mark="まだ" data-doc="' + esc(x.書類) + '">戻す</button>') + '</li>';
       }).join('') + '</ul>' +
@@ -190,7 +190,7 @@
           showDetail(d, r2);
           var left = (r2.提出物 || []).filter(function (x) { return x.状態 === 'まだ'; }).length, tag = d.querySelector('.oba-tag.wait, .oba-tag.ok');
           if (tag) { tag.className = 'oba-tag ' + (left ? 'wait' : 'ok'); tag.textContent = left ? '紙 まだ' + left : '紙 そろった'; }
-          toast(b.dataset.mark === 'まだ' ? '「まだ」に戻しました' : b.dataset.mark === '不要' ? '「いらない」にしました' : '受け取りました');
+          toast(b.dataset.mark === 'まだ' ? '「まだ」に戻しました' : b.dataset.mark === '不要' ? '「いらない」にしました' : '提出済みにしました');
         }).catch(function (e) { b.disabled = false; toast((e && e.message) || 'できませんでした'); });
       });
     });
@@ -201,10 +201,10 @@
     var DOCS = ['履歴書', '免許・資格証のコピー', 'マイナンバーのコピー', '扶養控除申告書', '前の職場の源泉徴収票', '健康診断の結果', '精神科訪問看護の研修修了証のコピー'];
     var NEED = ['氏名', 'ふりがな', '生年月日', '住所', '電話', '緊急連絡先の氏名', '緊急連絡先の続柄', '緊急連絡先の電話', '職種', '働き方', '入社日', '扶養', '通勤手段', '銀行名', '支店名', '口座の種類', '口座番号', '口座名義'];
     var demo = { me: {}, marks: {} };
-    var other = { LINEID: 'U2', 入力: { 氏名: '見本 次郎', 職種: '介護職', 入社日: '2027-01-05' }, marks: { 履歴書: '受け取り済み 2026-12-10' } };
+    var other = { LINEID: 'U2', 入力: { 氏名: '見本 次郎', 職種: '介護職', 入社日: '2027-01-05' }, marks: { 履歴書: '提出済み 2026-12-10' } };
     var docsOf = function (inp, marks) {
       return DOCS.filter(function (d) { return d !== '精神科訪問看護の研修修了証のコピー' || inp.精神科の研修修了証 === 'ある'; }).map(function (d) {
-        var x = marks[d] || ''; return { 書類: d, 状態: !x ? 'まだ' : x === '不要' ? '不要' : '受け取り済み', 日付: x.replace(/^受け取り済み\s*/, '') };
+        var x = marks[d] || ''; return { 書類: d, 状態: !x ? 'まだ' : x === '不要' ? '不要' : '提出済み', 日付: x.replace(/^(受け取り済み|提出済み)\s*/, '') };
       });
     };
     var miss = function (inp) { return NEED.filter(function (k) { return !inp[k]; }); };
@@ -223,7 +223,7 @@
     };
     I.demo.onboardMark = function (q) {
       var o = q.LINEID === 'U2' ? other : { marks: demo.marks };
-      if (q.状態 === 'まだ') delete o.marks[q.書類]; else o.marks[q.書類] = q.状態 === '不要' ? '不要' : '受け取り済み ' + I.today();
+      if (q.状態 === 'まだ') delete o.marks[q.書類]; else o.marks[q.書類] = q.状態 === '不要' ? '不要' : '提出済み ' + I.today();
       return I.demo.onboardDetail(q);
     };
   }

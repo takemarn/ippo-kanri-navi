@@ -32,11 +32,11 @@
  *    clientRecords    { 利用者ID, 開始日?, 終了日?, 単日?, 文字? } → { 一覧 }（過去の記録。看護・介護・申し送りなど全部）
  *    searchRecords    { 種別?, 開始日?, 終了日?, 単日? } → { 一覧 }（記録検索。種別 ['申し送り'] で全員の申し送り一覧）
  *    visitMonth       { 利用者ID, 年月: 'YYYY-MM' } → { 一覧: [訪問日・時間・職員・バイタル・観察記録] }（報告書の下書き）
- *    onboardGet       → { 入力, 提出物: [{ 書類, 状態: まだ|受け取り済み|不要 }], 足りない, 管理者 }（入職の情報。本人の分。○ が無い人も使える）
+ *    onboardGet       → { 入力, 提出物: [{ 書類, 状態: まだ|提出済み|不要 }], 足りない, 管理者 }（入職の情報。本人の分。○ が無い人も使える）
  *    onboardSave      { 氏名, ふりがな, … 口座名義 } → onboardGet と同じ（本人が入れる・直す。提出の欄は変えない）
  *    onboardList      → { 一覧: [{ LINEID, 氏名, 職種, 入社日, まだ: [書類], 足りない: [項目] }] }（管理者だけ）
  *    onboardDetail    { LINEID } → その人の入力と提出物（管理者だけ）
- *    onboardMark      { LINEID, 書類, 状態: 受け取り済み|不要|まだ } → onboardDetail と同じ（紙を受け取ったら。管理者だけ）
+ *    onboardMark      { LINEID, 書類, 状態: 提出済み|不要|まだ } → onboardDetail と同じ（紙を受け取ったら。管理者だけ）
  *    visitToday       { 日付: 'YYYY-MM-DD' } → { 日付, 施設: [予定], 居宅: [予定], 担当なし: [予定] }（「訪問予定」シートのその日の予定。居宅は担当が自分の分だけ。担当なしは管理者だけ）
  *                     予定 = { 予定ID, 開始, 終了, 利用者名, カイポケ利用者ID, 担当, 記録済み: 記録した職員名 }
  *    visitLast        { 利用者ID } → { 訪問日, ケア: { 清拭: [], …, 医療の実施: [] }, 病気: [], 精神科: true/false }（前回のケア・病気・精神科を引き継ぐ。無ければ {}）
@@ -580,7 +580,7 @@ function prevVisit_(id) {
 }
 
 // ---------- 入職の情報（新しく入る人が自分で入れる。保存先は看護記録とは別の、管理者だけが開けるスプレッドシート） ----------
-// マイナンバー・扶養控除申告書などは紙でもらう。ここには「受け取ったか」だけを残す（番号そのものは入れない）
+// マイナンバー・扶養控除申告書などは紙でもらう。ここには「提出済みか」だけを残す（番号そのものは入れない）
 var OB_SHEET = '入職の情報';
 var OB_DOCS = ['履歴書', '免許・資格証のコピー', 'マイナンバーのコピー', '扶養控除申告書', '前の職場の源泉徴収票', '健康診断の結果', '精神科訪問看護の研修修了証のコピー'];
 var OB_PSY_DOC = '精神科訪問看護の研修修了証のコピー';
@@ -631,7 +631,7 @@ function obRows_(sh) {
 function obDocs_(o) {
   return OB_DOCS.filter(function (d) { return d !== OB_PSY_DOC || o.精神科の研修修了証 === 'ある'; }).map(function (d) {
     var x = String(o['提出：' + d] || '').trim();
-    return { 書類: d, 状態: !x ? 'まだ' : x === '不要' ? '不要' : '受け取り済み', 日付: x.replace(/^受け取り済み\s*/, '') };
+    return { 書類: d, 状態: !x ? 'まだ' : x === '不要' ? '不要' : '提出済み', 日付: x.replace(/^(受け取り済み|提出済み)\s*/, '') };
   });
 }
 function obMissing_(o) { return OB_KEYS.filter(function (k) { return k[2] && !String(o[k[0]] || '').trim(); }).map(function (k) { return k[0]; }); }
@@ -692,13 +692,13 @@ function onboardDetail_(v, d) {
 function onboardMark_(v, d) {
   obNeedAdmin_(v);
   var doc = String(d.書類 || ''), st = String(d.状態 || '');
-  if (OB_DOCS.indexOf(doc) < 0 || ['受け取り済み', '不要', 'まだ'].indexOf(st) < 0) throw fail_(400, '書類を選び直してください');
+  if (OB_DOCS.indexOf(doc) < 0 || ['提出済み', '不要', 'まだ'].indexOf(st) < 0) throw fail_(400, '書類を選び直してください');
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     var sh = obSheet_(), o = obRows_(sh).filter(function (x) { return x['LINE ID'] === String(d.LINEID || ''); })[0];
     if (!o) throw fail_(404, 'この人の入職の情報が見つかりません');
     var c = colOf_(sh, '提出：' + doc);
-    sh.getRange(o._row, c).setNumberFormat('@').setValue(st === '受け取り済み' ? '受け取り済み ' + Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd') : st === '不要' ? '不要' : '');
+    sh.getRange(o._row, c).setNumberFormat('@').setValue(st === '提出済み' ? '提出済み ' + Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd') : st === '不要' ? '不要' : '');
   } finally { lock.releaseLock(); }
   return onboardDetail_(v, d);
 }
