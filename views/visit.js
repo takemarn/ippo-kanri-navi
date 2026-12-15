@@ -196,6 +196,12 @@
       return { 添付ファイルID: 'FILE-DEMO-' + Math.random().toString(36).slice(2, 8).toUpperCase() };
     };
     // 本番（gas/visit-records）は、LINE のログインから職員の名簿で本人の名前を決め、同行者に出す職員の名前も返す
+    // 本番は gas/visit-records の visitLast（その利用者のいちばん新しい看護記録のケア）。見本は決まったケアを返す
+    I.demo.visitLast = function () {
+      var d = new Date(Date.now() - 86400000), p = function (n) { return ('0' + n).slice(-2); };
+      return { 訪問日: d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()),
+        ケア: { 清拭: ['全身'], 洗面等: ['口腔ケア'], 服薬介助: ['服薬確認'], 医療の実施: [] } };
+    };
     // 本番は gas/visit-records の soapDraft（Cloudflare Workers AI）。見本は決まった文を返す
     I.demo.soapDraft = function (q) {
       var talk = String(q.話した内容 || ''), quote = (talk.match(/「[^」]+」/g) || []).join('');
@@ -387,7 +393,7 @@
         DZ.map(function (z, zi) {
           return '<div id="v-dzbox' + zi + '"' + (dzOn.indexOf(z[0]) >= 0 ? '' : ' hidden') + '><h3 class="vs-dzh">' + esc(z[0]) + '</h3>' + dzHtml(z, zi, dzD[z[0]]) + '</div>';
         }).join('')) +
-      K.lab('ケア', 'CARE', true, 'h2') + '<div class="vs-care">' + careHtml + '</div>' +
+      K.lab('ケア', 'CARE', true, 'h2') + '<p class="cl-desc vs-prevnote" id="v-prevnote" hidden></p>' + '<div class="vs-care">' + careHtml + '</div>' +
       card('観察記録（SOAP）', 'NOTE',
         '<div class="vs-f vs-row"><span class="vs-l">話した内容・様子</span>' +
           '<div class="cl-memo-h"><span class="vs-mic-wrap">' + (micOk() ? '<button type="button" class="cl-mini vs-mic" id="v-mic" aria-pressed="false">🎤 話す</button>' : '') + '</span>' +
@@ -411,6 +417,31 @@
     K.fillPhotos();
 
     var form = $('form');
+    // 前回のケア: うすい色（点線）で出す。今日もしたものだけタップで確定。書きかけを戻したときは出さない
+    if (!restored) {
+      var g1 = I.gen;
+      api('visitLast', { 利用者ID: cur.id }).then(function (r) {
+        if (g1 !== I.gen || !$('form') || !r || !r.ケア) return;
+        var n = 0;
+        Object.keys(r.ケア).forEach(function (k) {
+          (r.ケア[k] || []).forEach(function (item) {
+            var names = k === '医療の実施' ? ['care-医療の実施', 'care-医療の実施2'] : ['care-' + k];
+            names.forEach(function (nm) {
+              form.querySelectorAll('[data-chips="' + nm + '"] .cl-chip').forEach(function (b) {
+                if (b.dataset.v !== item || b.classList.contains('on')) return;
+                b.classList.add('vs-prev'); b.title = '前回あり'; n++;
+                for (var p = b.parentNode; p && p !== form; p = p.parentNode) if (p.tagName === 'DETAILS') p.open = true;
+              });
+            });
+          });
+        });
+        if (n) {
+          var nt = $('prevnote');
+          nt.innerHTML = '前回（' + esc(fmtDate(r.訪問日)) + '）のケアを<b>点線</b>で出しています。<b>今日もしたものをタップ</b>してください。タップしていないものは記録に入りません。';
+          nt.hidden = false;
+        }
+      }).catch(function () {});
+    }
     // 病気ごとの観察: まだ選んでいなければ、利用者情報の既往歴を読んで選ぶ（読めなくても記録は書ける）
     if (!d.病気 && !store(zkey) && !dzOn.length) {
       var g0 = I.gen;
@@ -662,10 +693,12 @@
     }
     function showConfirm(x, notes) {
       var p = parts(x), vit = p.vit, obs = p.obs, careList = p.care;
+      var prevLeft = Array.prototype.map.call(form.querySelectorAll('.cl-chip.vs-prev:not(.on)'), function (b) { return b.dataset.v; });
       form.hidden = true;
       try { history.pushState({ ippoStep: 'confirm' }, ''); } catch (_) {}
       $('after').innerHTML =
         '<section class="cl-card vs-confirm" aria-labelledby="v-cf-h"><h2 id="v-cf-h" class="vs-cf-h">この内容で登録しますか？</h2>' +
+        (prevLeft.length ? '<div class="cl-warn vs-note"><b>前回あって、今回入っていないケアがあります。</b>今日しなかったなら、このまま登録してください。<br>' + esc(prevLeft.join('、')) + '</div>' : '') +
         (notes.length ? '<div class="cl-warn vs-note"><b>いつもと違う値があります。合っていればそのまま登録してください。</b><br>' + esc(notes.join('、')) + '</div>' : '') +
         '<dl class="vs-dl">' +
           line('利用者', (cur.card && cur.card.氏名) || '') +
