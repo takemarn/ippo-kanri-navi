@@ -296,6 +296,10 @@
     var d = null;
     try { d = JSON.parse(sessionStorage.getItem(dkey) || 'null'); } catch (_) {}
     var restored = !!d;
+    // 今日の訪問（views/visit-today.js）から開いたとき: その予定の訪問として、予定の日付と時間を入れておく（実際の時間に直してもらう）
+    var plan = null;
+    try { plan = JSON.parse(sessionStorage.getItem('ippo.visit.plan') || 'null'); } catch (_) {}
+    if (plan && plan.利用者ID !== cur.id) plan = null;
     d = d || {};
     var v = d.バイタル || {}, o = d.観察 || {}, care = d.ケア || {}, psy = d.精神科記録 || {};
     var soapD = d.SOAP || (d.観察記録 ? { S: '', O: '', A: d.観察記録, P: '' } : {});
@@ -361,10 +365,11 @@
       (restored ? '<p class="cl-warn vs-restored">書きかけを戻しました。<button type="button" class="cl-mini" id="v-clear">消して書き直す</button></p>' : '') +
       '<form id="v-form" class="cl-form vs-form" novalidate>' +
       card('訪問', 'VISIT',
+        (plan ? '<p class="cl-warn vs-plan">カイポケの予定 <b>' + esc(fmtDate(plan.訪問日)) + '　' + esc(plan.開始 + '〜' + plan.終了) + '</b> の訪問として記録します。<br>時間は<b>実際に行った時間</b>に直してください。 <button type="button" class="cl-mini" id="v-noplan">予定とは別の訪問にする</button></p>' : '') +
         '<div class="vs-grid">' +
-          field('訪問日', '<input type="date" id="v-訪問日" class="cl-input" value="' + esc(d.訪問日 || I.today()) + '" max="' + I.today() + '">', 'vs-wide') +
-          field('はじめ', '<span class="vs-time"><input type="time" id="v-開始" class="cl-input" value="' + esc(d.開始 || '') + '"><button type="button" class="cl-mini" data-now="開始">今</button></span>') +
-          field('おわり', '<span class="vs-time"><input type="time" id="v-終了" class="cl-input" value="' + esc(d.終了 || '') + '"><button type="button" class="cl-mini" data-now="終了">今</button></span>') +
+          field('訪問日', '<input type="date" id="v-訪問日" class="cl-input" value="' + esc(d.訪問日 || (plan && plan.訪問日) || I.today()) + '" max="' + I.today() + '">', 'vs-wide') +
+          field('はじめ', '<span class="vs-time"><input type="time" id="v-開始" class="cl-input" value="' + esc(d.開始 || (plan && plan.開始) || '') + '"><button type="button" class="cl-mini" data-now="開始">今</button></span>') +
+          field('おわり', '<span class="vs-time"><input type="time" id="v-終了" class="cl-input" value="' + esc(d.終了 || (plan && plan.終了) || '') + '"><button type="button" class="cl-mini" data-now="終了">今</button></span>') +
         '</div>' +
         field('サービス内容', chipsOf('svc', ['医療保険', '保険外'], [svc], false, 'サービス内容') + chipsOf('psy', ['精神科'], isPsy ? ['精神科'] : [], false), 'vs-row') +
         field('緊急訪問', chipsOf('emg', ['緊急訪問'], d.緊急訪問 ? ['緊急訪問'] : [], false), 'vs-row') +
@@ -417,6 +422,10 @@
     K.fillPhotos();
 
     var form = $('form');
+    if ($('noplan')) $('noplan').addEventListener('click', function () {
+      try { sessionStorage.removeItem('ippo.visit.plan'); } catch (_) {}
+      plan = null; var p = this.closest('.vs-plan'); if (p) p.remove(); toast('予定とつなげずに記録します');
+    });
     // 前回のケア: うすい色（点線）で出す。今日もしたものだけタップで確定。書きかけを戻したときは出さない
     if (!restored) {
       var g1 = I.gen;
@@ -574,6 +583,7 @@
       if (psyOn) PSY.forEach(function (k, i) { psyOut[k] = val('psy' + i); });
       return {
         利用者ID: cur.id, 訪問日: val('訪問日'), 開始: val('開始'), 終了: val('終了'),
+        予定ID: plan ? plan.予定ID : '',
         緊急訪問: !!K.readChips(form, 'emg').length, サービス内容: one(form, 'svc'), 精神科: psyOn,
         職員名: myName, 利用者名: c.氏名 || '',
         同行者: $('同行者') ? val('同行者').split(/[、,，]+/).map(function (n) { return n.trim(); }).filter(Boolean)
@@ -748,6 +758,7 @@
         // 使った処置を覚えて、次からこの方の「前に使った処置」に出す
         if (x.ケア.医療の実施.length) store(pkey, PROC.filter(function (p) { return usedProc.indexOf(p) >= 0 || x.ケア.医療の実施.indexOf(p) >= 0; }));
         toast('看護記録を登録しました');
+        try { sessionStorage.removeItem('ippo.visit.plan'); } catch (_) {}
         if (g !== I.gen) return;
         try { if (history.state && history.state.ippoStep === 'confirm') history.replaceState({ ippoStep: 'done' }, ''); } catch (_) {}
         $('after').innerHTML =

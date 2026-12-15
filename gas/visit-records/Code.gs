@@ -12,6 +12,7 @@
  *              氏名は本人がアプリで入れる（申請）。管理者は本人か確かめて「使える」に ○ を付けるだけ
  *    看護記録  1訪問1行。列は下の COLS。最後の「カイポケ反映」は RPA が入れたら印を付ける欄
  *    介護記録  よかれの介護記録（カイポケの経過記録と同じ: 年月日・記録者・内容）。1回の登録で1行
+ *    訪問予定  カイポケの予定を写したもの（予定ID・訪問日・開始・終了・利用者名・担当）。Claude が月はじめと反映のときに写す
  *    申し送りなど  申し送り・施設記録・往診・訪問歯科・鍼灸・訪問美容。1件1行。列は下の NOTE_COLS
  *
  *  スクリプト プロパティ（どれも無くてよい）:
@@ -30,6 +31,8 @@
  *    clientRecords    { 利用者ID, 開始日?, 終了日?, 単日?, 文字? } → { 一覧 }（過去の記録。看護・介護・申し送りなど全部）
  *    searchRecords    { 種別?, 開始日?, 終了日?, 単日? } → { 一覧 }（記録検索。種別 ['申し送り'] で全員の申し送り一覧）
  *    visitMonth       { 利用者ID, 年月: 'YYYY-MM' } → { 一覧: [訪問日・時間・職員・バイタル・観察記録] }（報告書の下書き）
+ *    visitToday       { 日付: 'YYYY-MM-DD' } → { 日付, 施設: [予定], 居宅: [予定], 担当なし: [予定] }（「訪問予定」シートのその日の予定。居宅は担当が自分の分だけ。担当なしは管理者だけ）
+ *                     予定 = { 予定ID, 開始, 終了, 利用者名, 担当, 記録済み: 記録した職員名 }
  *    visitLast        { 利用者ID } → { 訪問日, ケア: { 清拭: [], …, 医療の実施: [] } }（前回のケアを引き継ぐ。無ければ {}）
  *    soapDraft        { 利用者ID, 利用者名, 話した内容, 観察 } → { S, O, A, P }（看護記録の SOAP の下書き。Cloudflare Workers AI の無料枠）
  *                     名前は「利用者A」「職員」に置きかえてから送る。前回の記録はこのシートから読む。中身はログに出さない
@@ -42,7 +45,10 @@ var CARE_HEAD = ['記録ID', '登録日時', '記録者', '利用者ID', '利用
 var NOTE_SHEET = '申し送りなど';
 var NOTE_KINDS = ['申し送り', '施設記録', '往診', '訪問歯科', '鍼灸', '訪問美容'];
 var NOTE_COLS = ['記録ID', '登録日時', '職員名', '利用者ID', '利用者名', '種別', '記録日', '時刻', '相手', '内容', '大事', '写真', '送信ID', 'LINE ID'];
-var STAFF_HEAD = ['氏名', 'LINE ID', '使える', '最初に開いた日時', 'LINEの名前'];
+var STAFF_HEAD = ['氏名', 'LINE ID', '使える', '最初に開いた日時', 'LINEの名前', '管理者'];
+var PLAN_SHEET = '訪問予定';
+var PLAN_HEAD = ['予定ID', '訪問日', '開始', '終了', 'カイポケの利用者名', 'カイポケ利用者ID', '明細ID', '担当'];
+var FAC_STAFF = 'モア一津屋'; // カイポケの予定で、職員がこの名前なら施設の訪問（みんなで分担）
 var PSY = ['生活リズムの確立', '家事能力、社会技能等の獲得', '対人関係の改善（家族含む）', '社会資源活用の支援',
   '薬物療法継続への援助', '身体合併症の発症・悪化の防止', 'その他'];
 var CARE = ['清拭', '入浴', '整容', '洗面等', '更衣介助・整衣', '排泄介助', '食事介助', '服薬介助', '環境整備', '管理・指導', '医療の実施'];
@@ -61,7 +67,8 @@ var COLS = [
   ['緊急訪問', function (d) { return mark_(d.緊急訪問); }],
   ['サービス内容', function (d) { return d.サービス内容; }],
   ['精神科', function (d) { return mark_(d.精神科); }],
-  ['同行者', function (d) { return list_(d.同行者); }]
+  ['同行者', function (d) { return list_(d.同行者); }],
+  ['予定ID', function (d) { return d.予定ID ? String(d.予定ID) : ''; }]
 ].concat(
   ['体温', '血圧高', '血圧低', '血圧測定不可', '脈拍', '脈拍測定不可', '不整脈', 'SpO2', 'SpO2測定不可', '呼吸', '呼吸測定不可',
     '血糖値', '血糖値測定不可', '副雑音', '体重'].map(function (k) { return [k, function (d) { var v = (d.バイタル || {})[k]; return typeof v === 'boolean' ? mark_(v) : v; }]; }),
@@ -99,6 +106,7 @@ function doPost(e) {
       case 'visitMonth': return ok_({ 一覧: month_(data) });
       case 'soapDraft': return ok_(soapDraft_(data));
       case 'visitLast': return ok_(visitLast_(String(data.利用者ID || '')));
+      case 'visitToday': return ok_(visitToday_(data, me));
       default: throw fail_(400, 'この操作は、まだこのアプリではできません');
     }
   } catch (err) {
@@ -170,7 +178,7 @@ function staff_() {
   for (var r = 1; r < v.length; r++) {
     var id = String(v[r][1] || '').trim();
     if (!id) continue;
-    out.push({ 氏名: String(v[r][0] || '').trim(), LINEID: id, 使える: /^[○〇◯oO]$/.test(String(v[r][2] || '').trim()), 行: r + 1 });
+    out.push({ 氏名: String(v[r][0] || '').trim(), LINEID: id, 使える: /^[○〇◯oO]$/.test(String(v[r][2] || '').trim()), 管理者: /^[○〇◯oO]$/.test(String(v[r][5] || '').trim()), 行: r + 1 });
   }
   return out;
 }
@@ -483,6 +491,36 @@ function maskNames_(client) {
     var sur = n.split(/[\s　]+/)[0]; if (sur && sur !== n && sur.length >= 2) out.push([sur, '職員']);
   });
   return out.sort(function (x, y) { return y[0].length - x[0].length; });
+}
+
+// ---------- 今日の訪問（「訪問予定」シート。カイポケの予定を写したもの） ----------
+function nm_(s) { return String(s || '').replace(/[\s　]+/g, ''); }
+function visitToday_(d, me) {
+  var day = String(d.日付 || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) day = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
+  var out = { 日付: day, 施設: [], 居宅: [], 担当なし: [] };
+  var ss = SpreadsheetApp.getActive(), sh = ss.getSheetByName(PLAN_SHEET);
+  if (!sh || sh.getLastRow() < 2) return out;
+  // 記録済み: 看護記録シートの 予定ID → 記録した職員名
+  var done = {}, rec = ss.getSheetByName(REC_SHEET);
+  if (rec && rec.getLastRow() > 1) {
+    var rv = rec.getDataRange().getValues(), rh = rv[0].map(String), pi = rh.indexOf('予定ID'), si = rh.indexOf('職員名');
+    if (pi >= 0) for (var r = 1; r < rv.length; r++) { var id = String(rv[r][pi] || ''); if (id) done[id] = String(rv[r][si] || ''); }
+  }
+  var v = sh.getDataRange().getDisplayValues(), h = v[0].map(String), at = function (row, k) { return String(row[h.indexOf(k)] || '').trim(); };
+  var staffNames = staff_().map(function (s) { return nm_(s.氏名); }), mine = nm_(me.氏名);
+  for (var i = 1; i < v.length; i++) {
+    if (at(v[i], '訪問日') !== day) continue;
+    var tanto = at(v[i], '担当'), p = { 予定ID: at(v[i], '予定ID'), 開始: at(v[i], '開始'), 終了: at(v[i], '終了'),
+      利用者名: at(v[i], 'カイポケの利用者名'), 担当: tanto };
+    p.記録済み = done[p.予定ID] || '';
+    if (nm_(tanto) === nm_(FAC_STAFF)) out.施設.push(p);
+    else if (tanto && nm_(tanto) === mine) out.居宅.push(p);
+    else if ((!tanto || staffNames.indexOf(nm_(tanto)) < 0) && me.管理者) out.担当なし.push(p);
+  }
+  var byTime = function (a, b) { return a.開始 < b.開始 ? -1 : a.開始 > b.開始 ? 1 : 0; };
+  out.施設.sort(byTime); out.居宅.sort(byTime); out.担当なし.sort(byTime);
+  return out;
 }
 
 // その利用者の いちばん新しい看護記録の行（無ければ null）
