@@ -33,7 +33,7 @@
  *    visitMonth       { 利用者ID, 年月: 'YYYY-MM' } → { 一覧: [訪問日・時間・職員・バイタル・観察記録] }（報告書の下書き）
  *    visitToday       { 日付: 'YYYY-MM-DD' } → { 日付, 施設: [予定], 居宅: [予定], 担当なし: [予定] }（「訪問予定」シートのその日の予定。居宅は担当が自分の分だけ。担当なしは管理者だけ）
  *                     予定 = { 予定ID, 開始, 終了, 利用者名, カイポケ利用者ID, 担当, 記録済み: 記録した職員名 }
- *    visitLast        { 利用者ID } → { 訪問日, ケア: { 清拭: [], …, 医療の実施: [] } }（前回のケアを引き継ぐ。無ければ {}）
+ *    visitLast        { 利用者ID } → { 訪問日, ケア: { 清拭: [], …, 医療の実施: [] }, 病気: [], 精神科: true/false }（前回のケア・病気・精神科を引き継ぐ。無ければ {}）
  *    soapDraft        { 利用者ID, 利用者名, 話した内容, 観察 } → { S, O, A, P }（看護記録の SOAP の下書き。Cloudflare Workers AI の無料枠）
  *                     名前は「利用者A」「職員」に置きかえてから送る。前回の記録はこのシートから読む。中身はログに出さない
  */
@@ -78,7 +78,8 @@ var COLS = [
   [['環境整備その他', function (d) { return (d.ケア || {}).環境整備その他; }],
     ['医療の実施メモ', function (d) { return (d.ケア || {}).医療の実施メモ; }],
     ['観察記録', function (d) { return d.観察記録; }],
-    ['病気ごとの観察', function (d) { return d.病気ごとの観察文; }]],
+    ['病気ごとの観察', function (d) { return d.病気ごとの観察文; }],
+    ['病気', function (d) { return list_(d.病気); }]],
   PSY.map(function (k) { return ['精神科：' + k, function (d) { return (d.精神科記録 || {})[k]; }]; }),
   [['GAF', function (d) { return d.GAF; }],
     ['写真', function (d) { return (d._photos || []).join('\n'); }],
@@ -546,7 +547,10 @@ function visitLast_(id) {
     var i = L.head.indexOf(k);
     care[k] = i < 0 ? [] : String(L.row[i] || '').split('、').map(function (x) { return x.trim(); }).filter(Boolean);
   });
-  return { 訪問日: L.day, ケア: care };
+  var at = function (h) { var i = L.head.indexOf(h); return i < 0 ? '' : String(L.row[i] == null ? '' : L.row[i]); };
+  // 病気と精神科も返す（居宅の方は既往歴が無いので、前回の選び方を次の記録で使う。どのスマホからでも同じになる）
+  var dz = at('病気').split('、').map(function (x) { return x.trim(); }).filter(Boolean);
+  return { 訪問日: L.day, ケア: care, 病気: dz, 精神科: /^[○〇◯]$/.test(at('精神科').trim()) };
 }
 
 // その利用者の いちばん新しい看護記録（数字と SOAP の文）
