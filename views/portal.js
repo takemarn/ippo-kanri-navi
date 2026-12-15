@@ -75,6 +75,7 @@
   I.views.portal = function () {
     I.subMenu([
       { label: '就業規則・組織図・福利厚生', href: '#rules' },
+      { label: '入職の情報（新しく入った人）', href: '#onboard' },
       { label: '駐車場ナビ', href: '#parking' },
       { label: '看護マニュアル', href: '#manual' },
       { label: 'AIに聞く', href: '#ai' },

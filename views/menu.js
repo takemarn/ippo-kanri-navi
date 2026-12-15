@@ -55,11 +55,11 @@
   }
 
   // 今やること: 件数の行。tone で色（wait=オレンジ, back=赤, info=青）
-  function todoRow(href, tone, title, note, n) {
+  function todoRow(href, tone, title, note, n, unit) {
     return '<a class="hm-todo-row ' + tone + '" href="' + href + '">' +
       '<span class="hm-todo-dot" aria-hidden="true"></span>' +
       '<span class="hm-todo-txt"><b>' + esc(title) + '</b><small>' + esc(note) + '</small></span>' +
-      '<span class="hm-todo-n">' + n + '<small>件</small></span>' +
+      (n == null ? '' : '<span class="hm-todo-n">' + n + '<small>' + (unit || '件') + '</small></span>') +
       '<span class="hm-arrow" aria-hidden="true">' + ARROW + '</span></a>';
   }
   function todoBox(inner) {
@@ -69,15 +69,26 @@
     var gen = I.gen;
     var jobs = [api('myRequests').catch(function () { return null; })];
     if (canApprove()) jobs.push(api('pendingApprovals').catch(function () { return null; }));
-    Promise.all(jobs).then(function (r) {
+    // 入職の情報（views/onboard.js）: 出していない紙・入れていない項目。看護記録の GAS が本物のとき（と見本）だけ聞く
+    var obP = (I.VISIT_LIVE || I.DEMO) && I.views.onboard ? api('onboardGet', {}).catch(function () { return null; }) : Promise.resolve(null);
+    Promise.all([Promise.all(jobs), obP]).then(function (all) {
       var box = document.getElementById('hm-todo');
       if (!box || I.gen !== gen) return; // 画面を離れたあとに届いた返事は捨てる
+      var r = all[0], ob = all[1];
       var mine = r[0], pend = r[1];
       if (mine === null && (!canApprove() || pend === null)) {
         box.innerHTML = todoBox('<p class="hm-todo-none">件数を読み込めませんでした。下のメニューからそれぞれの画面を開けます。</p>');
         return;
       }
       var rows = '';
+      if (ob) {
+        var left = (ob.提出物 || []).filter(function (x) { return x.状態 === 'まだ'; }).length, miss = (ob.足りない || []).length;
+        if (ob.入れ始めた) {
+          if (miss) rows += todoRow('#onboard', 'back', '入職の情報：まだ入れていない項目', '入職の情報の画面で入れてください', miss, '項目');
+          if (left) rows += todoRow('#onboard', 'wait', '入職の情報：紙で出すもの', '紙（コピー）を管理者に手渡ししてください', left);
+        } else if (!ob.職員) rows += todoRow('#onboard', 'back', '入職の情報を入れてください', 'はじめに1回だけ。住所・緊急連絡先・振込先など', null);
+        if (ob.提出待ちの人数) rows += todoRow('#onboard-admin', 'info', '入職の情報：紙の提出待ち', '受け取ったら「提出済み」を押してください', ob.提出待ちの人数, '人');
+      }
       if (pend) {
         // 自分が承認する件数だけ数える（担当が無い古い形のデータは自分の分とみなす。approvals.js と同じ決まり）
         var n = pend.filter(function (x) { return x.担当 === undefined ? true : x.担当; }).length;
