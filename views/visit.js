@@ -390,7 +390,8 @@
         field('職員', '<p class="vs-me">' + esc(myName) + '</p>', 'vs-row') +
         field('同行した人（いれば）', partnerHtml(d.同行者 || []), 'vs-row')
       ) +
-      card('バイタル', 'VITALS', '<div class="vs-grid">' + vitalsHtml + '</div>') +
+      card('バイタル', 'VITALS', '<div class="vs-grid">' + vitalsHtml + '</div>' +
+        (I.views['user-vitals'] ? '<a class="vs-vglink" href="#user-vitals">これまでのバイタルをグラフで見る<span aria-hidden="true">›</span></a>' : '')) +
       card('観察', 'OBSERVE',
         '<div class="vs-grid">' +
           field('意識状態（JCS）', select('意識状態', JCS, o.意識状態)) +
@@ -657,6 +658,9 @@
       }, 600);
     }
     I.cleanup.push(function () { clearTimeout(saveT); });
+    // グラフを見に行くときは、書きかけをすぐ残す（戻ったときに続きから書ける）
+    var vg = form.querySelector('.vs-vglink');
+    if (vg) vg.addEventListener('click', function () { clearTimeout(saveT); try { sessionStorage.setItem(dkey, JSON.stringify(collect())); } catch (_) {} });
 
     // ---- 確かめる（止めるもの＝errs、確認で知らせるもの＝notes） ----
     function check(x) {
