@@ -112,3 +112,27 @@ textarea.rp-text { min-height: 260px; font-size: 15px; line-height: 1.7; }
 .vt-row.done .vt-st { background: #cfd6e4; color: #556; }
 .vt-other { margin-top: 6px; text-decoration: none; display: flex; justify-content: center; }
 .vs-plan { margin: 0 0 10px; }
+
+/* ---------- バイタルのグラフ（views/vitals.js） ---------- */
+.vg-period { display: flex; gap: 8px; margin: 4px 0 12px; }
+.vg-card { margin-bottom: 12px; padding-bottom: 8px; }
+.vg-h { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.vg-h h2 { margin: 0; font-size: 15px; font-weight: 800; color: #191919; }
+.vg-h h2 small { margin-left: 6px; font-size: 11px; font-weight: 600; color: #666; }
+.vg-legend { font-size: 12px; color: #444; display: flex; align-items: center; gap: 4px; }
+.vg-legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; margin: 0 2px 0 8px; }
+.vg-plot { margin-top: 6px; touch-action: pan-y; }
+.vg-plot svg { display: block; cursor: crosshair; }
+.vg-ax { font-size: 10px; fill: #666; }
+.vg-tip { min-height: 1.4em; margin: 2px 0 0; font-size: 13px; color: #191919; }
+.vg-tip .vg-o { color: #b42324; font-weight: 700; }
+.vg-tip .vg-who { color: #666; font-size: 12px; }
+.vg-none { font-size: 12px; color: #666; text-align: center; padding: 24px 0; }
+.vg-table summary { font-weight: 700; font-size: 14px; }
+.vg-tw { overflow-x: auto; margin-top: 8px; }
+.vg-tw table { border-collapse: collapse; font-size: 12px; white-space: nowrap; }
+.vg-tw th, .vg-tw td { padding: 5px 8px; border-bottom: 1px solid #eef0f4; text-align: right; }
+.vg-tw th:first-child, .vg-tw td:first-child, .vg-tw td:last-child, .vg-tw th:last-child { text-align: left; }
+.vg-tw th { color: #666; font-weight: 700; }
+.vg-tw td.vg-out { color: #b42324; font-weight: 700; }
+.vg-tw td.vg-out span { margin-right: 2px; }
