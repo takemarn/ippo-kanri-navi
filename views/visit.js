@@ -291,6 +291,8 @@
   }
   function draw() {
     var cur = K.cur(), c = cur.card || {};
+    // 居宅の方（管理シートに載っていない。カイポケの利用者番号で記録する）は、利用者操作の画面が無いので今日の訪問に戻る
+    var home = /^KP-/.test(String(cur.id || '')), back = home ? '#visit-today' : '#user';
     var myName = who.氏名 || (state.me && state.me.氏名) || '';
     var dkey = 'ippo.visit.draft.' + cur.id, pkey = 'ippo.visit.proc.' + cur.id;
     var d = null;
@@ -360,7 +362,7 @@
     }
 
     var cardHtml = K.clientCard(c);
-    app.innerHTML = K.shell('看護記録', 'カイポケの看護記録書Ⅱと同じ項目です。測っていない欄は空のままで大丈夫です。' + (restored ? '' : '書きかけは自動で残ります。'), '#user',
+    app.innerHTML = K.shell('看護記録', 'カイポケの看護記録書Ⅱと同じ項目です。測っていない欄は空のままで大丈夫です。' + (restored ? '' : '書きかけは自動で残ります。'), back,
       cardHtml +
       (restored ? '<p class="cl-warn vs-restored">書きかけを戻しました。<button type="button" class="cl-mini" id="v-clear">消して書き直す</button></p>' : '') +
       '<form id="v-form" class="cl-form vs-form" novalidate>' +
@@ -765,7 +767,7 @@
           '<section class="cl-card vs-done"><svg class="vs-done-ic" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21"/><path d="M14 24.5l7 7 13-14"/></svg>' +
           '<h2>看護記録を登録しました</h2><p>' + esc((cur.card && cur.card.氏名) || '') + '　' + esc(fmtDate(x.訪問日)) + '　' + esc(x.開始 + '〜' + x.終了) + '</p>' +
           '<p class="cl-desc">カイポケの看護記録書Ⅱには、あとで自動で入ります。' + (res && res.記録ID ? '（記録番号 ' + esc(res.記録ID) + '）' : '') + '</p></section>' +
-          '<a class="cl-go" href="#user">利用者操作に戻る</a>';
+          (home ? '<a class="cl-go" href="#visit-today">今日の訪問に戻る</a>' : '<a class="cl-go" href="#user">利用者操作に戻る</a>');
         window.scrollTo(0, 0);
       }).catch(function (er) {
         I.busy(false);
