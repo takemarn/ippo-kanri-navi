@@ -138,3 +138,31 @@ textarea.rp-text { min-height: 260px; font-size: 15px; line-height: 1.7; }
 .vg-tw td.vg-out span { margin-right: 2px; }
 .vs-vglink { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: #eef4fd; color: #1b64be; font-size: 13px; font-weight: 700; text-decoration: none; }
 .vs-vglink span { font-size: 18px; line-height: 1; }
+
+/* ---------- 入職の情報（views/onboard.js） ---------- */
+.ob-need { margin-left: 6px; padding: 1px 6px; border-radius: 6px; background: #fdecec; color: #b42324; font-size: 10px; font-weight: 800; }
+.ob-note { font-size: 11px; color: #6e7782; }
+.ob-admin { margin-bottom: 12px; }
+.ob-docs { border: 2px solid #f2a600; margin-bottom: 12px; }
+.ob-docs ul { margin: 8px 0 0; padding-left: 1.2em; }
+.ob-docs li { font-size: 15px; font-weight: 700; margin: 6px 0; }
+.ob-docs li small { display: block; font-size: 11px; font-weight: 500; color: #6e7782; }
+.ob-docs.done { border-color: #0aac23; }
+.ob-docs.done p { font-weight: 700; color: #0a7a1c; }
+.oba-p summary { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.oba-name { display: flex; flex-direction: column; margin-right: auto; }
+.oba-name small { font-size: 11px; color: #6e7782; }
+.oba-tag { font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px; }
+.oba-tag.wait { background: #fff4d6; color: #8a5a00; }
+.oba-tag.ok { background: #e3f6e6; color: #0a7a1c; }
+.oba-tag.miss { background: #fdecec; color: #b42324; }
+.oba-detail h3 { margin-top: 12px; }
+.oba-docs { list-style: none; margin: 6px 0 0; padding: 0; }
+.oba-docs li { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-bottom: 1px solid #eef0f4; }
+.oba-docs li > span { margin-right: auto; font-size: 13px; font-weight: 700; }
+.oba-docs li small { display: block; font-size: 11px; font-weight: 500; color: #6e7782; }
+.oba-docs li.wait small { color: #8a5a00; }
+.oba-fields { margin-top: 6px; }
+.oba-empty { color: #b42324; font-weight: 500; }
+.oba-docs li .cl-chip { flex-shrink: 0; white-space: nowrap; padding: 6px 10px; font-size: 12px; }
+.oba-docs li > span { min-width: 0; }

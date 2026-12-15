@@ -75,7 +75,7 @@
     利用者管理: 'CLIENTS', 利用者検索結果: 'SEARCH RESULTS', 利用者操作: 'CLIENT MENU', 情報閲覧: 'OVERVIEW',
     看護記録: 'NURSING RECORD', 介護記録: 'CARE RECORD', 施設記録: 'FACILITY RECORD', 往診: 'HOME VISIT',
     申し送り: 'HANDOVER', 訪問歯科: 'DENTAL', 鍼灸: 'ACUPUNCTURE', 訪問美容: 'BEAUTY', 申し送り一覧: 'HANDOVERS',
-    記録一覧: 'RECORDS', 報告書の下書き: 'REPORT DRAFT', バイタルのグラフ: 'VITALS', 記録検索結果: 'RECORD SEARCH', 利用者の新規登録: 'NEW CLIENT', 利用者データ修正: 'EDIT DATA', 登録内容を直す: 'EDIT DATA', 写真登録: 'PHOTO'
+    記録一覧: 'RECORDS', 報告書の下書き: 'REPORT DRAFT', バイタルのグラフ: 'VITALS', 入職の情報: 'ONBOARDING', 入職の情報の一覧: 'NEW STAFF', 記録検索結果: 'RECORD SEARCH', 利用者の新規登録: 'NEW CLIENT', 利用者データ修正: 'EDIT DATA', 登録内容を直す: 'EDIT DATA', 写真登録: 'PHOTO'
   };
   // ページの外枠: 英字の小見出し・見出し・説明・右上の「戻る」
   function shell(title, sub, back, inner) {
