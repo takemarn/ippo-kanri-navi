@@ -20,6 +20,7 @@
  *    PHOTO_FOLDER_ID  写真のフォルダ。setup が作って入れる
  *    CF_ACCOUNT_ID    Cloudflare のアカウントID（看護記録の SOAP 下書きに使う。無ければ下書きは作れない）
  *    CF_AI_TOKEN      Cloudflare の APIトークン（Workers AI だけ使える）。GitHub には書かない
+ *    ONBOARD_SHEET_ID 入職の情報を入れるスプレッドシート（看護記録とは別。管理者だけが開ける）。setupOnboard が作って入れる
  *
  *  画面とのやりとり: POST 本文(JSON, text/plain) { action, idToken, data } → { ok: true, data } / { ok: false, code, message, details?, reason? }
  *    visitMe          → { 氏名, 職員: [同行者に出す名前] }（まだ ○ が無い人は 403 reason: notStaff。data.申請した名前 があれば返す）
@@ -31,6 +32,11 @@
  *    clientRecords    { 利用者ID, 開始日?, 終了日?, 単日?, 文字? } → { 一覧 }（過去の記録。看護・介護・申し送りなど全部）
  *    searchRecords    { 種別?, 開始日?, 終了日?, 単日? } → { 一覧 }（記録検索。種別 ['申し送り'] で全員の申し送り一覧）
  *    visitMonth       { 利用者ID, 年月: 'YYYY-MM' } → { 一覧: [訪問日・時間・職員・バイタル・観察記録] }（報告書の下書き）
+ *    onboardGet       → { 入力, 提出物: [{ 書類, 状態: まだ|受け取り済み|不要 }], 足りない, 管理者 }（入職の情報。本人の分。○ が無い人も使える）
+ *    onboardSave      { 氏名, ふりがな, … 口座名義 } → onboardGet と同じ（本人が入れる・直す。提出の欄は変えない）
+ *    onboardList      → { 一覧: [{ LINEID, 氏名, 職種, 入社日, まだ: [書類], 足りない: [項目] }] }（管理者だけ）
+ *    onboardDetail    { LINEID } → その人の入力と提出物（管理者だけ）
+ *    onboardMark      { LINEID, 書類, 状態: 受け取り済み|不要|まだ } → onboardDetail と同じ（紙を受け取ったら。管理者だけ）
  *    visitToday       { 日付: 'YYYY-MM-DD' } → { 日付, 施設: [予定], 居宅: [予定], 担当なし: [予定] }（「訪問予定」シートのその日の予定。居宅は担当が自分の分だけ。担当なしは管理者だけ）
  *                     予定 = { 予定ID, 開始, 終了, 利用者名, カイポケ利用者ID, 担当, 記録済み: 記録した職員名 }
  *    visitLast        { 利用者ID } → { 訪問日, ケア: { 清拭: [], …, 医療の実施: [] }, 病気: [], 精神科: true/false }（前回のケア・病気・精神科を引き継ぐ。無ければ {}）
@@ -95,6 +101,17 @@ function doPost(e) {
     var req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     // 名前を入れて申請する（まだ ○ が無い人も使える）
     if (req.action === 'visitJoin') return ok_(join_(verify_(req.idToken), (req.data || {}).氏名));
+    // 入職の情報: まだ職員シートに ○ が無い（入ったばかりの）人も使う。一覧・受け取りは管理者だけ
+    if (/^onboard/.test(req.action || '')) {
+      var ov = verify_(req.idToken), od = req.data || {};
+      switch (req.action) {
+        case 'onboardGet': return ok_(onboardGet_(ov));
+        case 'onboardSave': return ok_(onboardSave_(ov, od));
+        case 'onboardList': return ok_({ 一覧: onboardList_(ov) });
+        case 'onboardDetail': return ok_(onboardDetail_(ov, od));
+        case 'onboardMark': return ok_(onboardMark_(ov, od));
+      }
+    }
     var me = auth_(req.idToken), data = req.data || {};
     switch (req.action) {
       case 'visitMe': return ok_({ 氏名: me.氏名, 職員: staff_().filter(function (s) { return s.使える; }).map(function (s) { return s.氏名; }) });
@@ -560,6 +577,130 @@ function prevVisit_(id) {
   var at = function (h) { var i = L.head.indexOf(h); return i < 0 ? '' : String(L.row[i] == null ? '' : L.row[i]); };
   var nums = PREV_COLS.map(function (c) { var x = at(c[0]); return x === '' ? '' : c[0].replace('血圧高', '血圧上').replace('血圧低', '血圧下') + ' ' + x + c[1]; }).filter(Boolean).join('、');
   return [L.day + '　' + nums, at('病気ごとの観察').slice(0, 600), at('観察記録').slice(0, 800)].filter(Boolean).join('\n');
+}
+
+// ---------- 入職の情報（新しく入る人が自分で入れる。保存先は看護記録とは別の、管理者だけが開けるスプレッドシート） ----------
+// マイナンバー・扶養控除申告書などは紙でもらう。ここには「受け取ったか」だけを残す（番号そのものは入れない）
+var OB_SHEET = '入職の情報';
+var OB_DOCS = ['履歴書', '免許・資格証のコピー', 'マイナンバーのコピー', '扶養控除申告書', '前の職場の源泉徴収票', '健康診断の結果', '精神科訪問看護の研修修了証のコピー'];
+var OB_PSY_DOC = '精神科訪問看護の研修修了証のコピー';
+// [項目, 最大の文字数, 必ず入れるか]
+var OB_KEYS = [
+  ['氏名', 30, 1], ['ふりがな', 40, 1], ['生年月日', 10, 1], ['郵便番号', 8, 0], ['住所', 120, 1], ['電話', 20, 1], ['メール', 100, 0],
+  ['緊急連絡先の氏名', 30, 1], ['緊急連絡先の続柄', 20, 1], ['緊急連絡先の電話', 20, 1],
+  ['職種', 20, 1], ['働き方', 10, 1], ['入社日', 10, 1], ['雇用保険番号', 20, 0], ['扶養', 5, 1],
+  ['通勤手段', 40, 1], ['通勤経路', 200, 0], ['片道の距離', 10, 0], ['交通費', 100, 0],
+  ['資格', 100, 0], ['免許の番号', 100, 0], ['免許の取得日', 100, 0], ['精神科の研修修了証', 5, 0],
+  ['銀行名', 40, 1], ['支店名', 40, 1], ['口座の種類', 5, 1], ['口座番号', 10, 1], ['口座名義', 60, 1]
+];
+var OB_HEAD = ['LINE ID', 'LINEの名前', '最初の登録', '最後の更新'].concat(OB_KEYS.map(function (k) { return k[0]; }), OB_DOCS.map(function (d) { return '提出：' + d; }));
+
+// エディタで1回だけ「実行」する: 入職の情報を入れるスプレッドシートを作る（作った人だけが開ける。橋本さんには自分で共有する）
+function setupOnboard() {
+  var id = P.getProperty('ONBOARD_SHEET_ID');
+  if (id) { console.log('もう作ってあります: ' + SpreadsheetApp.openById(id).getName()); return; }
+  var ss = SpreadsheetApp.create('一歩管理ナビ｜入職の情報');
+  var sh = ss.getSheets()[0].setName(OB_SHEET);
+  sh.getRange(1, 1, 1, OB_HEAD.length).setValues([OB_HEAD]).setFontWeight('bold').setBackground('#eef2f8');
+  sh.getRange(1, 1, sh.getMaxRows(), OB_HEAD.length).setNumberFormat('@'); // 口座番号・郵便番号の 0 が消えないように
+  sh.setFrozenRows(1); sh.setFrozenColumns(5);
+  P.setProperty('ONBOARD_SHEET_ID', ss.getId());
+  console.log('入職の情報のスプレッドシートを作りました: ' + ss.getName() + '（あなただけが開けます）');
+}
+function obSheet_() {
+  var id = P.getProperty('ONBOARD_SHEET_ID');
+  if (!id) throw fail_(503, '入職の情報の保存先がまだ用意されていません。管理者に伝えてください');
+  return sheet_(SpreadsheetApp.openById(id), OB_SHEET, OB_HEAD);
+}
+function obAdmin_(v) {
+  var me = staff_().filter(function (s) { return s.LINEID === v.sub; })[0];
+  return !!(me && me.使える && me.管理者);
+}
+function obNeedAdmin_(v) { if (!obAdmin_(v)) throw fail_(403, '入職の情報の一覧は、管理者だけが見られます'); }
+// シートの行を { 見出し: 値 } に
+function obRows_(sh) {
+  var v = sh.getDataRange().getDisplayValues(), h = v[0].map(String), out = [];
+  for (var r = 1; r < v.length; r++) {
+    if (!v[r][0]) continue;
+    var o = { _row: r + 1 };
+    h.forEach(function (k, i) { o[k] = v[r][i]; });
+    out.push(o);
+  }
+  return out;
+}
+function obDocs_(o) {
+  return OB_DOCS.filter(function (d) { return d !== OB_PSY_DOC || o.精神科の研修修了証 === 'ある'; }).map(function (d) {
+    var x = String(o['提出：' + d] || '').trim();
+    return { 書類: d, 状態: !x ? 'まだ' : x === '不要' ? '不要' : '受け取り済み', 日付: x.replace(/^受け取り済み\s*/, '') };
+  });
+}
+function obMissing_(o) { return OB_KEYS.filter(function (k) { return k[2] && !String(o[k[0]] || '').trim(); }).map(function (k) { return k[0]; }); }
+function obView_(o, admin) {
+  var input = {};
+  OB_KEYS.forEach(function (k) { input[k[0]] = o ? String(o[k[0]] || '') : ''; });
+  return { 入力: input, 提出物: o ? obDocs_(o) : obDocs_({}), 足りない: obMissing_(input), 最後の更新: o ? o.最後の更新 : '', 管理者: !!admin };
+}
+function onboardGet_(v) {
+  var o = obRows_(obSheet_()).filter(function (x) { return x['LINE ID'] === v.sub; })[0];
+  return obView_(o, obAdmin_(v));
+}
+function onboardSave_(v, d) {
+  var errs = [], val = {};
+  OB_KEYS.forEach(function (k) {
+    var x = String(d[k[0]] == null ? '' : d[k[0]]).replace(/[\r\n]+/g, ' ').trim();
+    if (x.length > k[1]) errs.push(k[0] + 'は' + k[1] + '文字までにしてください');
+    val[k[0]] = x;
+  });
+  ['生年月日', '入社日'].forEach(function (k) { if (val[k] && !/^\d{4}-\d{2}-\d{2}$/.test(val[k])) errs.push(k + 'を選び直してください'); });
+  if (val.郵便番号 && !/^\d{3}-?\d{4}$/.test(val.郵便番号)) errs.push('郵便番号は7けたの数字で入れてください');
+  if (val.口座番号 && !/^\d{7}$/.test(val.口座番号)) errs.push('口座番号は7けたの数字で入れてください');
+  if (val.メール && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(val.メール)) errs.push('メールの形を確かめてください');
+  if (!val.氏名) errs.push('氏名を入れてください');
+  if (errs.length) { var x = fail_(400, '入力を確認してください'); x.details = errs; throw x; }
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var sh = obSheet_(), head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
+    var o = obRows_(sh).filter(function (x) { return x['LINE ID'] === v.sub; })[0];
+    var row = o ? o._row : sh.getLastRow() + 1;
+    var cells = head.map(function (h, i) {
+      if (h === 'LINE ID') return v.sub;
+      if (h === 'LINEの名前') return safe_(v.lineName);
+      if (h === '最初の登録') return o ? o.最初の登録 : now_();
+      if (h === '最後の更新') return now_();
+      if (val.hasOwnProperty(h)) return safe_(val[h]);
+      return o ? String(o[h] || '') : ''; // 提出の欄は本人からは変えない
+    });
+    sh.getRange(row, 1, 1, head.length).setNumberFormat('@').setValues([cells]);
+  } finally { lock.releaseLock(); }
+  return onboardGet_(v);
+}
+function onboardList_(v) {
+  obNeedAdmin_(v);
+  return obRows_(obSheet_()).map(function (o) {
+    var docs = obDocs_(o);
+    return { LINEID: o['LINE ID'], 氏名: o.氏名 || o.LINEの名前, 職種: o.職種, 入社日: o.入社日, 最後の更新: o.最後の更新,
+      まだ: docs.filter(function (x) { return x.状態 === 'まだ'; }).map(function (x) { return x.書類; }), 足りない: obMissing_(o) };
+  }).sort(function (a, b) { return String(b.最後の更新).localeCompare(String(a.最後の更新)); });
+}
+function onboardDetail_(v, d) {
+  obNeedAdmin_(v);
+  var o = obRows_(obSheet_()).filter(function (x) { return x['LINE ID'] === String(d.LINEID || ''); })[0];
+  if (!o) throw fail_(404, 'この人の入職の情報が見つかりません');
+  var r = obView_(o, true); r.LINEID = o['LINE ID']; r.LINEの名前 = o.LINEの名前; r.最初の登録 = o.最初の登録;
+  return r;
+}
+function onboardMark_(v, d) {
+  obNeedAdmin_(v);
+  var doc = String(d.書類 || ''), st = String(d.状態 || '');
+  if (OB_DOCS.indexOf(doc) < 0 || ['受け取り済み', '不要', 'まだ'].indexOf(st) < 0) throw fail_(400, '書類を選び直してください');
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var sh = obSheet_(), o = obRows_(sh).filter(function (x) { return x['LINE ID'] === String(d.LINEID || ''); })[0];
+    if (!o) throw fail_(404, 'この人の入職の情報が見つかりません');
+    var c = colOf_(sh, '提出：' + doc);
+    sh.getRange(o._row, c).setNumberFormat('@').setValue(st === '受け取り済み' ? '受け取り済み ' + Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd') : st === '不要' ? '不要' : '');
+  } finally { lock.releaseLock(); }
+  return onboardDetail_(v, d);
 }
 
 // ---------- 写真（Google ドライブ。このスクリプトが作ったフォルダとファイルだけ） ----------
