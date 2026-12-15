@@ -1,5 +1,5 @@
 /* バイタルのグラフ（#user-vitals）。看護記録のバイタルを、項目ごとの小さなグラフで見る
-   入口: 利用者操作（#user）の「バイタルのグラフ」。看護でも介護でも、記録を書ける職員なら見られる
+   入口: 利用者操作（#user）の「バイタルのグラフ」と、看護記録（#user-visit）のバイタルの欄。看護でも介護でも、記録を書ける職員なら見られる
    ・期間は 1か月／3か月／6か月（月ごとに visitMonth を読んで並べる。GAS は報告書の下書きと同じもの）
    ・体温・血圧（上と下）・脈拍・SpO2。呼吸・血糖値・体重は記録がある期間だけ出す
    ・うすい帯は「いつもの範囲」（看護記録の確認・報告書の下書きと同じ目安）。外れた点は赤い輪で囲む
@@ -37,7 +37,9 @@
   function view() {
     if (!K.needClient()) return;
     var cur = K.cur();
-    app.innerHTML = K.shell('バイタルのグラフ', '看護記録のバイタルの変わり方を見ます。点をタップすると、その日の値が出ます。', '#user',
+    // 居宅の方（KP-番号。利用者操作の画面が無い）は、看護記録の画面から開くので看護記録に戻る
+    var back = /^KP-/.test(String(cur.id || '')) ? '#user-visit' : '#user';
+    app.innerHTML = K.shell('バイタルのグラフ', '看護記録のバイタルの変わり方を見ます。点をタップすると、その日の値が出ます。', back,
       K.clientCard(cur.card) +
       '<div class="vg-period" role="group" aria-label="期間">' + [1, 3, 6].map(function (n) {
         return '<button type="button" class="cl-chip' + (n === months ? ' on' : '') + '" data-m="' + n + '" aria-pressed="' + (n === months) + '">' + n + 'か月</button>';

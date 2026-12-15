@@ -136,3 +136,5 @@ textarea.rp-text { min-height: 260px; font-size: 15px; line-height: 1.7; }
 .vg-tw th { color: #666; font-weight: 700; }
 .vg-tw td.vg-out { color: #b42324; font-weight: 700; }
 .vg-tw td.vg-out span { margin-right: 2px; }
+.vs-vglink { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: #eef4fd; color: #1b64be; font-size: 13px; font-weight: 700; text-decoration: none; }
+.vs-vglink span { font-size: 18px; line-height: 1; }
