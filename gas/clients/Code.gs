@@ -20,6 +20,10 @@
  *    STAFF_LINE_IDS   管理者の LINE ユーザーID（U から始まる）。改行かカンマで区切る。全部見られて、許可・承認もできる
  *    STAFF / PENDING  アプリの「職員の許可」画面が書く（手で直さなくてよい）
  *    FACILITY         施設名（無ければ「モア一津屋」）
+ *    FACILITIES       施設が2つ以上のとき。JSON の配列 [{"施設":"モア一津屋","SHEET_ID":"…"},{"施設":"リアライズ住之江公園","SHEET_ID":"…","頭":"RZ"}]
+ *                     1つ目が今までの施設（SHEET_ID・FACILITY と同じ。利用者IDは今までのまま）。2つ目からは利用者IDの頭に「頭-」が付く
+ *                     職員ごとに見られる施設を「職員の許可」で選ぶ（選んでいない今までの職員は1つ目の施設だけ）。管理者はすべて
+ *                     利用者の登録・修正の申請は、今は1つ目の施設だけ（ほかの施設は管理シートで直接直す）
  *    WRITE_FROM       書ける列の始まりの見出し（無ければ「性別」）
  *    REQ_SHEET / LOG_SHEET  申請・変更履歴のシート名（無ければ「申請」「変更履歴」）
  *
@@ -60,8 +64,9 @@ function doPost(e) {
       throw fail_(400, '記録や写真は、まだこのアプリからはできません。');
     }
     switch (req.action) {
-      case 'whoami': return ok_({ 名前: me.名前, 見られる: me.見られる, 承認: me.承認, 管理者: me.管理者, 申請: me.見られる === '全部' });
-      case 'searchClients': return ok_(searchClients_(data));
+      case 'whoami': return ok_({ 名前: me.名前, 見られる: me.見られる, 承認: me.承認, 管理者: me.管理者, 申請: me.見られる === '全部',
+        見られる施設: myFacs_(me).map(function (f) { return f.施設; }), 申請できる施設: [facs_()[0].施設] });
+      case 'searchClients': return ok_(searchClients_(data, me));
       case 'clientInfo': return ok_(clientInfo_(data, me));
       case 'clientFields': return ok_(clientFields_(me));
       case 'clientPhoto': return ok_({ 利用者ID: String(data.利用者ID || ''), 写真: null });
@@ -138,7 +143,7 @@ function who_(sub) {
   var x = read_('STAFF')[sub];
   if (owners_().indexOf(sub) >= 0) return { 名前: (x && x.名前) || '', 見られる: '全部', 承認: true, 管理者: true };
   if (!x) return null;
-  return { 名前: x.名前 || '', 見られる: x.見られる === '一部' ? '一部' : '全部', 承認: !!x.承認, 管理者: false };
+  return { 名前: x.名前 || '', 見られる: x.見られる === '一部' ? '一部' : '全部', 承認: !!x.承認, 管理者: false, 施設: Array.isArray(x.施設) ? x.施設 : [] };
 }
 function addPending_(sub, name, pic) {
   var p = read_('PENDING'), x = p[sub];
@@ -159,6 +164,10 @@ function staffAction_(me, action, d) {
   var id = String(d.ID || '');
   if (!/^U[0-9a-f]{32}$/.test(id)) throw fail_(400, '職員が選ばれていません');
   var range = d.見られる === '一部' ? '一部' : '全部', appr = d.承認 === true;
+  // 見られる施設（施設が2つ以上のときだけ使う）。ある施設の名前だけ残す。空なら1つ目の施設
+  var names = facs_().map(function (f) { return f.施設; });
+  var facs = (Array.isArray(d.施設) ? d.施設 : []).map(String).filter(function (n) { return names.indexOf(n) >= 0; });
+  if (!facs.length) facs = [names[0]];
   if (action !== 'staffApprove' && action !== 'staffReject') {
     if (owners_().indexOf(id) >= 0) throw fail_(400, '管理者は、ここからは変えられません');
     if (id === me.ID) throw fail_(400, '自分のことは、ほかの許可できる人に変えてもらってください');
@@ -167,13 +176,13 @@ function staffAction_(me, action, d) {
     var st = read_('STAFF'), pd = read_('PENDING');
     if (action === 'staffApprove') {
       if (!pd[id]) throw fail_(404, 'この人は、もう許可待ちにいません。画面を読み直してください');
-      st[id] = { 名前: pd[id].名前, 写真: pd[id].写真, 見られる: range, 承認: appr, 許可した人: me.名前, 許可日: now_() };
+      st[id] = { 名前: pd[id].名前, 写真: pd[id].写真, 見られる: range, 承認: appr, 施設: facs, 許可した人: me.名前, 許可日: now_() };
       delete pd[id];
     } else if (action === 'staffReject') {
       delete pd[id];
     } else if (action === 'staffUpdate') {
       if (!st[id]) throw fail_(404, 'この職員は名簿にいません。画面を読み直してください');
-      st[id].見られる = range; st[id].承認 = appr;
+      st[id].見られる = range; st[id].承認 = appr; st[id].施設 = facs;
     } else if (action === 'staffRemove') {
       delete st[id];
     }
@@ -185,12 +194,15 @@ function staffList_(me) {
   var st = read_('STAFF'), pd = read_('PENDING'), own = owners_();
   var ids = Object.keys(st);
   own.forEach(function (o) { if (ids.indexOf(o) < 0) ids.push(o); });
+  var names = facs_().map(function (f) { return f.施設; });
   return {
+    施設: names,
     許可待ち: Object.keys(pd).map(function (k) { return { ID: k, 名前: pd[k].名前 || '', 写真: pd[k].写真 || '', 日時: pd[k].日時 || '' }; })
       .sort(function (a, b) { return String(b.日時).localeCompare(String(a.日時)); }),
     職員: ids.map(function (k) {
       var x = st[k] || {}, o = own.indexOf(k) >= 0;
-      return { ID: k, 名前: x.名前 || '', 写真: x.写真 || '', 見られる: o ? '全部' : (x.見られる === '一部' ? '一部' : '全部'), 承認: o || !!x.承認, 管理者: o, 自分: k === me.ID };
+      return { ID: k, 名前: x.名前 || '', 写真: x.写真 || '', 見られる: o ? '全部' : (x.見られる === '一部' ? '一部' : '全部'), 承認: o || !!x.承認, 管理者: o, 自分: k === me.ID,
+        施設: o ? names : (Array.isArray(x.施設) && x.施設.length ? x.施設.filter(function (n) { return names.indexOf(n) >= 0; }) : [names[0]]) };
     }).sort(function (a, b) { return (b.管理者 - a.管理者) || String(a.名前).localeCompare(String(b.名前), 'ja'); })
   };
 }
@@ -203,13 +215,39 @@ function withLock_(fn) {
 }
 function now_(sec) { return Utilities.formatDate(new Date(), 'Asia/Tokyo', sec ? 'yyyy-MM-dd HH:mm:ss' : 'yyyy-MM-dd HH:mm'); }
 
+// ---------- 施設（管理シートが施設ごとに1つ） ----------
+// CUR: 今読んでいる施設。sheetId_・tabName_ はこれを見る（1つの呼び出しの中で use_ で切り替える）
+var CUR = null;
+function facs_() {
+  var list = [];
+  try { list = JSON.parse(P.getProperty('FACILITIES') || '[]'); } catch (e) { list = []; }
+  if (!Array.isArray(list) || !list.length) list = [{ 施設: P.getProperty('FACILITY') || 'モア一津屋', SHEET_ID: P.getProperty('SHEET_ID') || '' }];
+  return list.map(function (f, i) { return { 施設: String(f.施設 || ''), SHEET_ID: String(f.SHEET_ID || ''), SHEET_NAME: String(f.SHEET_NAME || ''), 頭: i ? String(f.頭 || ('F' + i)) : '' }; });
+}
+function use_(f) { CUR = f; return f; }
+function facByName_(name) { return facs_().filter(function (f) { return f.施設 === name; })[0]; }
+// 利用者IDから施設（「RZ-3」→ 頭が RZ の施設。頭が無ければ1つ目）
+function facOfId_(id) {
+  var m = /^([A-Za-z]+)-(.+)$/.exec(String(id || '')), all = facs_();
+  return (m && all.filter(function (f) { return f.頭 === m[1]; })[0]) || all[0];
+}
+// その人が見られる施設（管理者はすべて。選んでいない職員は1つ目だけ）
+function myFacs_(me) {
+  var all = facs_();
+  if (!me || me.管理者 || all.length === 1) return all;
+  var pick = Array.isArray(me.施設) && me.施設.length ? me.施設 : [all[0].施設];
+  var got = all.filter(function (f) { return pick.indexOf(f.施設) >= 0; });
+  return got.length ? got : [all[0]];
+}
+function canFac_(me, f) { return myFacs_(me).some(function (x) { return x.施設 === f.施設; }); }
+
 // ---------- 管理シートを読む ----------
 function sheetId_() {
-  var id = P.getProperty('SHEET_ID');
+  var id = (CUR || facs_()[0]).SHEET_ID;
   if (!id) throw fail_(500, '管理シートの設定がまだです（SHEET_ID）');
   return id;
 }
-function tabName_() { return P.getProperty('SHEET_NAME') || '利用者'; }
+function tabName_() { return (CUR && CUR.SHEET_NAME) || P.getProperty('SHEET_NAME') || '利用者'; }
 function q_(tab) { return "'" + String(tab).replace(/'/g, "''") + "'"; }
 // 0 → A、26 → AA
 function colA_(i) { var s = ''; i++; while (i > 0) { var m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
@@ -269,7 +307,7 @@ function readClients_(fresh) {
     if (fields.some(function (f) { return f.header === h; })) continue; // 同じ見出しが2つあるときは左の列だけ
     fields.push({ cat: cat, 項目: h, header: h, c: c });
   }
-  var fac = P.getProperty('FACILITY') || 'モア一津屋', td = Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy-MM-dd');
+  var F = CUR || facs_()[0], fac = F.施設, td = Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy-MM-dd');
   var list = [];
   for (var r = hr + 1; r < v.length; r++) {
     var row = v[r];
@@ -278,6 +316,7 @@ function readClients_(fresh) {
     if (!name) continue;
     // 利用者ID: A列の番号（見出しが空の通し番号の列）。無ければ行番号
     var no = head[0] === '' && String(row[0] == null ? '' : row[0]).trim() !== '' ? String(row[0]).trim() : 'r' + (r + 1);
+    if (F.頭) no = F.頭 + '-' + no; // 2つ目からの施設は頭を付けて、ほかの施設の番号とぶつからないように
     var c = { 利用者ID: no, 氏名: name, ふりがな: String(get('ふりがな')).trim(), 施設名: fac, 部屋番号: String(get('部屋番号')).trim(),
       介護度: String(get('介護度')).trim(), 入居日: day_(get('入居日')), 退居日: day_(get('退去日')), 逝去日: day_(get('逝去日')), 行: r + 1, row: row };
     // 状態: 退去日か逝去日が今日以前→退居／入居日と退去日が空、または入居日が先→入居予定／それ以外→居住中
@@ -309,9 +348,14 @@ function card_(c) {
   return { 利用者ID: c.利用者ID, 氏名: c.氏名, ふりがな: c.ふりがな, 施設名: c.施設名, 部屋番号: c.部屋番号, ステータス: c.ステータス, タグ: [], 写真: false };
 }
 
-function searchClients_(q) {
-  var all = readClients_(), name = kata_(q.氏名);
-  return { 施設: [all.fac], 一覧: all.list.filter(function (c) {
+function searchClients_(q, me) {
+  var name = kata_(q.氏名), mine = myFacs_(me), list = [];
+  mine.forEach(function (f) {
+    if (q.施設 && q.施設.length && q.施設.indexOf(f.施設) < 0) return; // 選んだ施設だけ読む
+    use_(f);
+    try { list = list.concat(readClients_().list); } catch (e) { if (mine.length === 1) throw e; console.error('読めない施設: ' + f.施設); }
+  });
+  return { 施設: mine.map(function (f) { return f.施設; }), 一覧: list.filter(function (c) {
     if (q.施設 && q.施設.length && q.施設.indexOf(c.施設名) < 0) return false;
     if (q.ステータス && q.ステータス.length && q.ステータス.indexOf(c.ステータス) < 0) return false;
     return !name || kata_(c.氏名).indexOf(name) >= 0 || kata_(c.ふりがな).indexOf(name) >= 0;
@@ -319,6 +363,9 @@ function searchClients_(q) {
 }
 
 function clientInfo_(q, me) {
+  var F = facOfId_(q.利用者ID);
+  if (!canFac_(me, F)) throw fail_(404, '利用者が見つかりません。一覧から選び直してください');
+  use_(F);
   var all = readClients_(), c = findClient_(all, q.利用者ID);
   if (!c) throw fail_(404, '利用者が見つかりません。一覧から選び直してください');
   function f(k, v) { return { 項目: k, 値: v || '' }; }
@@ -372,11 +419,14 @@ function requestAction_(me, action, d) {
 
 function requireRequester_(me) {
   if (me.見られる !== '全部') throw fail_(403, '利用者の登録・修正の申請は、全部見られる職員だけができます', 'noRequest');
+  use_(facs_()[0]); // 申請・承認は、今は1つ目の施設だけ
 }
 
 // 申請を受ける。シートの利用者タブはまだ書かない
 function requestChange_(me, d) {
   requireRequester_(me);
+  if (d.利用者ID && facOfId_(d.利用者ID) !== facs_()[0] && facOfId_(d.利用者ID).頭) throw fail_(400, 'この施設の利用者の情報は、まだアプリから直せません。管理シートで直してください', 'otherFacility');
+  if (d.施設名 && facs_().length > 1 && d.施設名 !== facs_()[0].施設) throw fail_(400, 'この施設の新しい利用者は、まだアプリから登録できません。管理シートに入れてください', 'otherFacility');
   var cache = CacheService.getScriptCache(), sk = d.送信ID ? 'sent:' + me.ID + ':' + String(d.送信ID).slice(0, 80) : '';
   if (sk && cache.get(sk)) return JSON.parse(cache.get(sk)); // 同じ送信IDの2回目は前の返事
   var kind = d.種類;
