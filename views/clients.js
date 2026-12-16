@@ -486,6 +486,8 @@
       // 本物では「登録をやめる（削除）」は無い（行は消さない。退去日・逝去日を入れる申請にする）ので、そのまま「内容を直す」へ
       ifCanRequest(function () {
         var box = document.getElementById('cl-live-edit'); if (!box) return;
+        // 申請は、今は1つ目の施設（モア一津屋）の利用者だけ。ほかの施設（利用者IDが「RZ-3」の形）は管理シートで直す
+        if (/^[A-Za-z]+-/.test(String(cur.id || '')) && !/^KP-/.test(String(cur.id || ''))) return;
         box.innerHTML = lab('そのほか', 'MORE', true, 'h2') + '<div class="cl-subops"><a class="cl-chip" href="#user-edit" id="cl-live-fix">登録内容を直す（申請）</a></div>' +
           '<p class="cl-desc">退居・ご逝去のときも、ここで退居日・ご逝去の日を入れて申請してください。承認されると管理シートに入ります。</p>';
         box.querySelector('#cl-live-fix').addEventListener('click', function () { cur.edit = { 種類: '置換', 利用者ID: cur.id }; save(); });
@@ -869,7 +871,7 @@
       return I.selectHtml(id, opts, v);
     }
     if (f.項目 === 'ステータス') inner = pick(STATUS, '居住中');
-    else if (f.項目 === '施設名' && cat === '利用者データ') inner = pick(facilities(), facilities()[0]);
+    else if (f.項目 === '施設名' && cat === '利用者データ') { var rf = (state.me && state.me.申請できる施設) || facilities(); inner = pick(rf, rf[0]); }
     else if (cat === '生活保護' && f.項目 === '生活保護') inner = pick(['あり', 'なし'], '');
     else if (/(日|年月日)$/.test(f.項目) && !/期間/.test(f.項目) && (!v || /^\d{4}-\d{2}-\d{2}$/.test(v))) inner = '<input type="date" id="' + id + '" value="' + esc(v) + '">';
     else if (f.項目 === '既往歴') inner = '<textarea id="' + id + '" rows="2">' + esc(v) + '</textarea>';

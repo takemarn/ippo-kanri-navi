@@ -73,14 +73,19 @@
       var id = b.dataset.id, act = b.dataset.act, p = pick[id] || (pick[id] = { 見られる: '全部', 承認: false });
       if (act === 'range') { p.見られる = b.dataset.v; draw(); return; }
       if (act === 'appr') { p.承認 = !p.承認; draw(); return; }
-      if (act === 'edit') { var s = staffOf(id); pick[id] = { 見られる: s.見られる, 承認: s.承認, edit: true }; draw(); return; }
+      if (act === 'fac') { // 見られる施設（1つは残す）
+        var fs = p.施設 || facsAll().slice(0, 1), at = fs.indexOf(b.dataset.v);
+        if (at >= 0) { if (fs.length > 1) fs.splice(at, 1); } else fs.push(b.dataset.v);
+        p.施設 = fs; draw(); return;
+      }
+      if (act === 'edit') { var s = staffOf(id); pick[id] = { 見られる: s.見られる, 承認: s.承認, 施設: (s.施設 || []).slice(), edit: true }; draw(); return; }
       if (act === 'cancel') { delete pick[id]; draw(); return; }
       if (act === 'remove' && !p.sure) { p.sure = true; draw(); return; }
       var name = (staffOf(id) || pendOf(id) || {}).名前 || '';
       var call = { approve: 'staffApprove', reject: 'staffReject', save: 'staffUpdate', remove: 'staffRemove' }[act];
       if (!call) return;
       b.disabled = true; I.busy(true);
-      api(call, { ID: id, 見られる: p.見られる, 承認: !!p.承認 }).then(keep(function (r) {
+      api(call, { ID: id, 見られる: p.見られる, 承認: !!p.承認, 施設: p.施設 || facsAll().slice(0, 1) }).then(keep(function (r) {
         I.busy(false); delete pick[id]; data = r; draw();
         toast({ approve: name + 'さんを許可しました', reject: name + 'さんを見送りました', save: name + 'さんの範囲を変えました', remove: name + 'さんを外しました' }[act]);
       })).catch(keep(function (e) {
@@ -104,8 +109,15 @@
       var b = document.getElementById('sf-retry'); if (b) b.addEventListener('click', function () { el.innerHTML = '<div class="loading" role="status">読み込み中...</div>'; load(); });
     }));
   }
+  function facsAll() { return (data && data.施設) || []; }
   function choose(id, p) {
-    return '<div class="sf-pick"><span class="sf-q">見られる範囲</span><div class="cl-chips" role="group" aria-label="見られる範囲">' +
+    var fa = facsAll(), fs = p.施設 || fa.slice(0, 1);
+    // 施設が2つ以上のときだけ、見られる施設を選ぶ
+    var facHtml = fa.length > 1 ? '<span class="sf-q">見られる施設</span><div class="cl-chips" role="group" aria-label="見られる施設">' + fa.map(function (v) {
+      var on = fs.indexOf(v) >= 0;
+      return '<button type="button" class="cl-chip' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-act="fac" data-id="' + id + '" data-v="' + esc(v) + '">' + esc(v) + '</button>';
+    }).join('') + '</div>' : '';
+    return '<div class="sf-pick">' + facHtml + '<span class="sf-q">見られる範囲</span><div class="cl-chips" role="group" aria-label="見られる範囲">' +
       ['全部', '一部'].map(function (v) {
         return '<button type="button" class="cl-chip' + (p.見られる === v ? ' on' : '') + '" aria-pressed="' + (p.見られる === v) + '" data-act="range" data-id="' + id + '" data-v="' + v + '">' + (v === '全部' ? '全部見られる' : '一部だけ') + '</button>';
       }).join('') + '</div><small class="sf-small">' + esc(RANGE_NOTE[p.見られる]) + '</small>' +
@@ -126,7 +138,8 @@
     }).join('') : '<p class="sf-none">いまは誰も並んでいません。職員に LINE から「利用者一覧」を開いてもらうと、ここに出ます。</p>';
     html += '<h2 class="sf-h">許可した職員 <small>' + staff.length + '人</small></h2>';
     html += staff.map(function (x) {
-      var p = pick[x.ID], tags = '<span class="sf-tag">' + (x.見られる === '一部' ? '一部だけ' : '全部見られる') + '</span>' +
+      var p = pick[x.ID], tags = (facsAll().length > 1 ? (x.施設 || []).map(function (f) { return '<span class="sf-tag">' + esc(f) + '</span>'; }).join('') : '') +
+        '<span class="sf-tag">' + (x.見られる === '一部' ? '一部だけ' : '全部見られる') + '</span>' +
         (x.承認 ? '<span class="sf-tag appr">許可できる</span>' : '') + (x.管理者 ? '<span class="sf-tag own">管理者</span>' : '');
       var ctrl = '';
       if (x.管理者) ctrl = '';
