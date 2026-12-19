@@ -287,10 +287,9 @@
       lab('利用者を探す', 'FIND CLIENTS', true, 'h2') +
       sec('名前で探す', '<input id="cl-name" class="cl-input" type="search" enterkeyhint="search" aria-label="名前で探す" placeholder="例: みほん（名字だけ・ふりがなでも可）" value="' + esc(cur.q.氏名) + '" autocomplete="off">', '', 'NAME') +
       sec('いまの状態', chips('st', STATUS, cur.q.ステータス, true, 'いまの状態'), '選ばなければ、すべての状態の方が出ます。', 'STATUS') +
-      sec('施設', chips('fac', facilities(), cur.q.施設, true, '施設'), '', 'FACILITY') +
+      // 施設の部屋ビュー（views/rooms.js）の入口は、ここで施設を選んだときだけ出る（2026-12-19 たけしさんの指定。施設が増えても選んだ施設ごとに出る）
+      sec('施設', chips('fac', facilities(), cur.q.施設, true, '施設') + (I.views.rooms ? '<div id="cl-roombox" class="rm-box"></div>' : ''), '', 'FACILITY') +
       '<button type="button" class="cl-go" id="cl-search"><svg class="cl-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>利用者を探す</button>' +
-      // 施設の部屋ビュー（views/rooms.js）: 施設の部屋ごとに、だれがいるか・入院中・退去予定・入居予定・空室を1ページで見る。「利用者を探す」のすぐ下（2026-12-19 たけしさんの指定）
-      (I.views.rooms ? '<a class="rm-entry" href="#rooms"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 12h18M10 4v8M15 12v8"/></svg>施設の部屋ビュー</a>' : '') +
       (canNote() ? '<hr class="cl-hr">' + lab('申し送り一覧', 'HANDOVERS', true, 'h2') + '<p class="cl-desc cl-out">施設を押すと、その施設の全員の申し送りを新しい順に見られます。</p>' +
         '<div class="cl-ops cl-facs">' + facilities().map(facCard).join('') + '</div>' : '') +
       (RO ? '<p class="cl-note">' + (VISIT ? 'いまは利用者の情報を見ることと、記録（申し送り・看護・介護・施設・往診・訪問歯科・鍼灸・訪問美容）を書くことができます。' : 'いまは利用者の情報を見ることができます。記録を書く・探すのは、まだ使えません。') + '</p><div id="cl-live-new"></div>' : '<hr class="cl-hr">' +
@@ -304,8 +303,21 @@
       '<div class="cl-card cl-newcard">' + lab('新しい利用者の登録', 'NEW') + '<p class="cl-desc">新しく入居される方を登録する申請です。承認されると、この一覧に出ます。</p>' +
         '<button type="button" class="cl-clear" id="cl-new"><span aria-hidden="true" class="cl-plus">＋</span>新しい利用者を登録する</button></div>')) + '</section>' +
       I.backHtml('#menu', 'メニュー一覧に戻る');
+    // 施設を選んでいるときだけ「施設の部屋ビュー」のボタンを出す（2つ以上選んだら施設ごとに1つずつ）
+    function roomBtns() {
+      var box = document.getElementById('cl-roombox'); if (!box) return;
+      var sel = readChips(app, 'fac');
+      box.innerHTML = sel.map(function (f) {
+        return '<button type="button" class="rm-entry" data-rfac="' + esc(f) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 12h18M10 4v8M15 12v8"/></svg>' +
+          (sel.length > 1 ? esc(f) + 'の部屋ビュー' : '施設の部屋ビュー') + '</button>';
+      }).join('');
+    }
+    roomBtns();
     trackClicks(function (e) {
       onChipTap(e);
+      if (e.target.closest('[data-chips="fac"]')) { cur.q.施設 = readChips(app, 'fac'); save(); roomBtns(); }
+      var rf = e.target.closest('[data-rfac]');
+      if (rf) { cur.roomFac = rf.dataset.rfac; save(); location.hash = '#rooms'; return; }
       var hf = e.target.closest('[data-hfac]');
       if (hf) { cur.hfac = hf.dataset.hfac; save(); }
       if (e.target.closest('#cl-new')) { cur.edit = { 種類: '新規' }; save(); location.hash = '#user-edit'; }

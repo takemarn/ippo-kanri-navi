@@ -126,3 +126,8 @@
 
 /* 見出し「モア一津屋 部屋のビュー一覧」は言葉の途中で折り返さない（施設名のあとの空白で折り返す） */
 .cl-head h1.rm-title { word-break: keep-all; overflow-wrap: anywhere; }
+
+/* 施設を選んだときだけ出る入口（利用者一覧の「施設」カードの中） */
+.rm-box { display: flex; flex-direction: column; gap: 8px; }
+.rm-box:empty { display: none; }
+button.rm-entry { cursor: pointer; font-family: inherit; }
