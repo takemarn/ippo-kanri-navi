@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#dcebfa">
 <meta name="color-scheme" content="light">
+<!-- 画面の版。直したら tools/bump-version.sh で、ここ・下の ?v=・version.txt をまとめて新しくする（スマホに古い画面が残らないように） -->
+<meta name="ippo-version" content="20261219-1132">
 <title>IPPO管理ナビ</title>
 <!-- 速く開く: LINE と GAS のサーバーへ、先につなぎに行っておく（使うときに待たない） -->
 <link rel="preconnect" href="https://static.line-scdn.net">
@@ -14,16 +16,16 @@
 <link rel="preload" href="https://static.line-scdn.net/liff/edge/2/sdk.js" as="script">
 <link rel="icon" href="img/favicon.png">
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
-<link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="css/menu.css">
-<link rel="stylesheet" href="css/expense.css">
-<link rel="stylesheet" href="css/attendance.css">
-<link rel="stylesheet" href="css/approvals.css">
-<link rel="stylesheet" href="css/shift.css">
-<link rel="stylesheet" href="css/clients.css">
-<link rel="stylesheet" href="css/rooms.css">
-<link rel="stylesheet" href="css/visit.css">
-<link rel="stylesheet" href="css/portal.css">
+<link rel="stylesheet" href="style.css?v=20261219-1132">
+<link rel="stylesheet" href="css/menu.css?v=20261219-1132">
+<link rel="stylesheet" href="css/expense.css?v=20261219-1132">
+<link rel="stylesheet" href="css/attendance.css?v=20261219-1132">
+<link rel="stylesheet" href="css/approvals.css?v=20261219-1132">
+<link rel="stylesheet" href="css/shift.css?v=20261219-1132">
+<link rel="stylesheet" href="css/clients.css?v=20261219-1132">
+<link rel="stylesheet" href="css/rooms.css?v=20261219-1132">
+<link rel="stylesheet" href="css/visit.css?v=20261219-1132">
+<link rel="stylesheet" href="css/portal.css?v=20261219-1132">
 </head>
 <body>
 <header class="bar">
@@ -34,34 +36,34 @@
 <p id="demo" class="demo" hidden>見本モード：架空のデータです。送信しても保存されません。</p>
 <div id="toast" class="toast" role="status" hidden></div>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
-<script src="config.js"></script>
-<script src="core.js"></script>
-<script src="richmenu/tiles.js"></script>
-<script src="richmenu/art.js"></script>
-<script src="views/menu.js"></script>
-<script src="views/apply.js"></script>
-<script src="views/expense.js"></script>
-<script src="views/attendance.js"></script>
-<script src="views/requests.js"></script>
-<script src="views/approvals.js"></script>
-<script src="views/shift-demo.js"></script>
-<script src="views/shift.js"></script>
-<script src="views/clients-demo.js"></script>
-<script src="views/clients.js"></script>
-<script src="views/rooms-layout.js"></script>
-<script src="views/rooms.js"></script>
-<script src="views/staff.js"></script>
-<script src="views/visit.js"></script>
-<script src="views/visit-today.js"></script>
-<script src="views/care.js"></script>
-<script src="views/report.js"></script>
-<script src="views/vitals.js"></script>
-<script src="views/onboard.js"></script>
-<script src="views/task.js"></script>
-<script src="views/portal-demo.js"></script>
-<script src="views/portal.js"></script>
-<script src="views/manual.js"></script>
-<script src="views/parking.js"></script>
-<script src="views/ai.js"></script>
+<script src="config.js?v=20261219-1132"></script>
+<script src="core.js?v=20261219-1132"></script>
+<script src="richmenu/tiles.js?v=20261219-1132"></script>
+<script src="richmenu/art.js?v=20261219-1132"></script>
+<script src="views/menu.js?v=20261219-1132"></script>
+<script src="views/apply.js?v=20261219-1132"></script>
+<script src="views/expense.js?v=20261219-1132"></script>
+<script src="views/attendance.js?v=20261219-1132"></script>
+<script src="views/requests.js?v=20261219-1132"></script>
+<script src="views/approvals.js?v=20261219-1132"></script>
+<script src="views/shift-demo.js?v=20261219-1132"></script>
+<script src="views/shift.js?v=20261219-1132"></script>
+<script src="views/clients-demo.js?v=20261219-1132"></script>
+<script src="views/clients.js?v=20261219-1132"></script>
+<script src="views/rooms-layout.js?v=20261219-1132"></script>
+<script src="views/rooms.js?v=20261219-1132"></script>
+<script src="views/staff.js?v=20261219-1132"></script>
+<script src="views/visit.js?v=20261219-1132"></script>
+<script src="views/visit-today.js?v=20261219-1132"></script>
+<script src="views/care.js?v=20261219-1132"></script>
+<script src="views/report.js?v=20261219-1132"></script>
+<script src="views/vitals.js?v=20261219-1132"></script>
+<script src="views/onboard.js?v=20261219-1132"></script>
+<script src="views/task.js?v=20261219-1132"></script>
+<script src="views/portal-demo.js?v=20261219-1132"></script>
+<script src="views/portal.js?v=20261219-1132"></script>
+<script src="views/manual.js?v=20261219-1132"></script>
+<script src="views/parking.js?v=20261219-1132"></script>
+<script src="views/ai.js?v=20261219-1132"></script>
 </body>
 </html>

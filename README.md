@@ -62,6 +62,10 @@ LINE の中で開く画面です。素の HTML/CSS/JS でビルドはありま�
 
 手元で見る: このフォルダで `python3 -m http.server 8765` → `http://localhost:8765/#menu`（見本モードでは LIFF の初期化もログインもしないので、ふつうのブラウザで開ける）。
 
+## 画面を直したら（スマホに古い画面が残らないように）
+
+GitHub Pages と LINE の中のブラウザは、画面のファイルをしばらく覚えています（キャッシュ）。直したら、いちばん上で `sh tools/bump-version.sh` を1回動かしてから出してください。`index.html` の版（`meta ippo-version` と JS・CSS の `?v=`）と `version.txt` が新しい版にそろいます。開いた画面は裏で `version.txt` と自分の版を比べ、違えば1回だけ自動で開き直します（`core.js` の `checkVersion`）。
+
 ## ファイル
 
 | ファイル | 中身 |

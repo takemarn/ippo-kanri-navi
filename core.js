@@ -424,6 +424,21 @@
       state.idToken = liff.getIDToken();
     });
     ready.then(boot, showError);
+    ready.then(checkVersion, function () {});
+  }
+  // 古い画面が残らないように: GitHub Pages と LINE の中のブラウザは画面のファイルをしばらく覚えている（キャッシュ）。
+  // 開いたあと裏で version.txt（いつも最新を読む）と index.html の版（meta ippo-version）を比べ、違えば ?v=新しい版 を付けて1回だけ開き直す。
+  // URL が変わるので index.html も新しく読まれ、そこから読む JS・CSS にも ?v= が付いているので全部新しくなる。同じ版で2回は開き直さない
+  function checkVersion() {
+    var m = document.querySelector('meta[name="ippo-version"]'), mine = m ? m.content : '';
+    if (!mine || !window.fetch) return;
+    fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
+      var v = String(t || '').trim();
+      if (!/^[\w.-]{1,40}$/.test(v) || v === mine) return;
+      try { if (sessionStorage.getItem('ippo.verReload') === v) return; sessionStorage.setItem('ippo.verReload', v); } catch (_) { return; }
+      var h = /[=&]/.test(location.hash) ? '' : location.hash; // ログインの情報が入った # は持ち越さない
+      location.replace(location.pathname + '?v=' + encodeURIComponent(v) + h);
+    }).catch(function () {});
   }
   // 本人の情報と選択肢を読んでから画面を出す（はじめての登録のあとにも呼ぶ）
   function boot() {
