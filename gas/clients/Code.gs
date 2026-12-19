@@ -29,7 +29,7 @@
 var P = PropertiesService.getScriptProperties();
 
 // 一覧に返す列（シートの見出し → 画面の項目名）
-var PICK = { '利用者名': '氏名', 'カナ': 'ふりがな', '部屋番号': '部屋番号', '介護度': '介護度', '入居日': '入居日', '逝去日': '逝去日', '退去日': '退去日' };
+var PICK = { '利用者名': '氏名', 'カナ': 'ふりがな', '部屋番号': '部屋番号', '介護度': '介護度', '入居日': '入居日', '逝去日': '逝去日', '退去日': '退去日', '入院日': '入院日', '退院日': '退院日' };
 // 書ける基本の列: [カテゴリ, 画面の項目名, シートの見出し]
 var BASE = [['利用者データ', '氏名', '利用者名'], ['利用者データ', 'ふりがな', 'カナ'], ['利用者データ', '部屋番号', '部屋番号'],
   ['利用者データ', '入居日', '入居日'], ['利用者データ', '退居日', '退去日'], ['利用者データ', 'ご逝去', '逝去日'], ['介護保険', '介護度', '介護度']];
@@ -279,7 +279,8 @@ function readClients_(fresh) {
     // 利用者ID: A列の番号（見出しが空の通し番号の列）。無ければ行番号
     var no = head[0] === '' && String(row[0] == null ? '' : row[0]).trim() !== '' ? String(row[0]).trim() : 'r' + (r + 1);
     var c = { 利用者ID: no, 氏名: name, ふりがな: String(get('ふりがな')).trim(), 施設名: fac, 部屋番号: String(get('部屋番号')).trim(),
-      介護度: String(get('介護度')).trim(), 入居日: day_(get('入居日')), 退居日: day_(get('退去日')), 逝去日: day_(get('逝去日')), 行: r + 1, row: row };
+      介護度: String(get('介護度')).trim(), 入居日: day_(get('入居日')), 退居日: day_(get('退去日')), 逝去日: day_(get('逝去日')),
+      入院日: day_(get('入院日')), 退院日: day_(get('退院日')), 行: r + 1, row: row };
     // 状態: 退去日か逝去日が今日以前→退居／入居日と退去日が空、または入居日が先→入居予定／それ以外→居住中
     var end = [c.退居日, c.逝去日].filter(function (d) { return /^\d{4}-\d{2}-\d{2}$/.test(d); }).sort()[0];
     var dated = /^\d{4}-\d{2}-\d{2}$/.test(c.入居日);
@@ -306,7 +307,12 @@ function kata_(s) {
   return String(s || '').replace(/[\s　]/g, '').replace(/[ぁ-ゖ]/g, function (ch) { return String.fromCharCode(ch.charCodeAt(0) + 0x60); });
 }
 function card_(c) {
-  return { 利用者ID: c.利用者ID, 氏名: c.氏名, ふりがな: c.ふりがな, 施設名: c.施設名, 部屋番号: c.部屋番号, ステータス: c.ステータス, タグ: [], 写真: false };
+  // 入居日・退居日・入院中・入院日は部屋の図面ビュー（views/rooms.js）が「入居予定 12/25」「退去予定 12/28」「入院中」を出すのに使う
+  // 入院中: 管理シートに「入院日」の列があり、入院日が今日以前で、退院日が空か今日より後なら true（列が無ければいつも false）
+  var td = Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy-MM-dd'), dd = /^\d{4}-\d{2}-\d{2}$/;
+  var hosp = dd.test(c.入院日 || '') && c.入院日 <= td && !(dd.test(c.退院日 || '') && c.退院日 <= td);
+  return { 利用者ID: c.利用者ID, 氏名: c.氏名, ふりがな: c.ふりがな, 施設名: c.施設名, 部屋番号: c.部屋番号, ステータス: c.ステータス, タグ: [], 写真: false,
+    入居日: c.入居日 || '', 退居日: c.退居日 || '', 入院中: hosp, 入院日: hosp ? c.入院日 : '' };
 }
 
 function searchClients_(q) {

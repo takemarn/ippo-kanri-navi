@@ -1,0 +1,125 @@
+/* 部屋の図面ビュー（views/rooms.js）の見た目。外枠・カード・ボタンは css/clients.css の cl-* を使う
+   色: 入居中=緑、入院中=橙、退去予定=赤、入居予定=紫、空室=灰の点線。色だけに頼らず、札の文字でも分かるようにする */
+:root {
+  --rm-live: #16a34a; --rm-live-bg: #fff;
+  --rm-hosp: #d97706; --rm-hosp-bg: #fff6e6;
+  --rm-leave: #e11d48; --rm-leave-bg: #fff0f2;
+  --rm-plan: #6d4fe0; --rm-plan-bg: #f1eefe;
+  --rm-empty: #9aa5b4; --rm-empty-bg: #f4f6f9;
+}
+
+/* いちばん上: 日付と「最新にする」 */
+.rm-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.rm-date { font-size: 13px; color: #444; line-height: 1.4; }
+.rm-date b { font-size: 17px; color: #1d2a44; margin-right: 2px; }
+.rm-date span { display: block; font-size: 12px; color: #667; }
+.rm-reload {
+  flex: none; min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid #e3e8ef; background: #fff;
+  color: #333; font-size: 12px; font-weight: 700; box-shadow: 0 1px 3px rgba(60, 90, 140, .1);
+}
+.rm-reload:active { background: #eef2f7; }
+.rm-reload:disabled { opacity: .6; }
+.rm-facname { font-size: 16px; font-weight: 800; color: #1d2a44; margin: 6px 2px 0; }
+.rm-fac { display: flex; flex-direction: column; gap: 12px; }
+.rm-fac + .rm-fac { margin-top: 18px; padding-top: 14px; border-top: 1px dashed #c8d2e0; }
+
+/* 人数のまとめ（5つの箱） */
+.rm-sum { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.rm-sb {
+  background: #fff; border-radius: 12px; padding: 8px 2px 7px; text-align: center; box-shadow: var(--cl-card-shadow);
+  border-top: 4px solid var(--c); display: flex; flex-direction: column; gap: 2px; min-width: 0;
+}
+.rm-sb b { font-size: 20px; line-height: 1.1; color: #1d2a44; }
+.rm-sb span { font-size: 11px; color: #555; font-weight: 700; white-space: nowrap; }
+.rm-sb.live { --c: var(--rm-live); } .rm-sb.hosp { --c: var(--rm-hosp); } .rm-sb.leave { --c: var(--rm-leave); }
+.rm-sb.plan { --c: var(--rm-plan); } .rm-sb.empty { --c: var(--rm-empty); }
+
+/* 階へ飛ぶボタン */
+.rm-jumps { display: flex; flex-wrap: wrap; gap: 8px; }
+.rm-jump {
+  min-height: 36px; padding: 0 16px; border-radius: 999px; border: 1px solid #d7dcf5; background: #fff; color: #2c2580;
+  font-size: 13px; font-weight: 800; box-shadow: 0 1px 3px rgba(60, 90, 140, .1);
+}
+.rm-jump:active { background: var(--cl-chip-on); }
+
+/* 色の見方 */
+.rm-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11px; color: #555; padding: 0 2px; }
+.rm-legend span { display: inline-flex; align-items: center; gap: 4px; }
+.rm-legend span::before { content: ''; width: 12px; height: 12px; border-radius: 3px; background: var(--b); border: 2px solid var(--c); box-sizing: border-box; }
+.rm-legend .live { --c: var(--rm-live); --b: var(--rm-live-bg); } .rm-legend .hosp { --c: var(--rm-hosp); --b: var(--rm-hosp-bg); }
+.rm-legend .leave { --c: var(--rm-leave); --b: var(--rm-leave-bg); } .rm-legend .plan { --c: var(--rm-plan); --b: var(--rm-plan-bg); }
+.rm-legend .empty { --c: var(--rm-empty); --b: var(--rm-empty-bg); }
+.rm-legend .empty::before { border-style: dashed; }
+.rm-sample { font-size: 11px; color: #7a5b00; background: #fff8dc; border: 1px solid #f1e0a0; border-radius: 10px; padding: 6px 10px; line-height: 1.5; }
+.rm-note { font-size: 12px; color: #555; line-height: 1.6; }
+
+/* 1つの階（白いカード）。階の名前はスクロール中も上に残る */
+.rm-floor { background: #fff; border-radius: 16px; box-shadow: var(--cl-card-shadow); padding: 0 10px 12px; scroll-margin-top: 8px; }
+.rm-fh {
+  position: sticky; top: 0; z-index: 2; display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+  margin: 0 -10px 10px; padding: 10px 14px; background: linear-gradient(90deg, #2f5fe0, #7a3fe4); color: #fff;
+  border-radius: 16px 16px 10px 10px; box-shadow: 0 3px 8px rgba(70, 70, 200, .18);
+}
+.rm-fh b { font-size: 18px; letter-spacing: .04em; }
+.rm-fh span { font-size: 12px; font-weight: 700; opacity: .95; }
+
+/* 図面のマス */
+.rm-grid { display: grid; gap: 6px; }
+.rm-hall {
+  display: flex; align-items: center; justify-content: center; min-height: 22px; border-radius: 6px;
+  background: repeating-linear-gradient(90deg, #eef2f8 0 10px, #e6ebf3 10px 20px); color: #8592a6; font-size: 11px; font-weight: 700; letter-spacing: .4em;
+}
+.rm-gap { min-height: 1px; }
+.rm-place {
+  display: flex; align-items: center; justify-content: center; text-align: center; min-height: 64px; border-radius: 10px;
+  background: #eef1f5; color: #7b8698; font-size: 11px; font-weight: 700; padding: 4px; overflow-wrap: anywhere; line-height: 1.3;
+}
+
+/* 1部屋 */
+.rm-room {
+  --c: var(--rm-live); --b: var(--rm-live-bg);
+  position: relative; display: flex; flex-direction: column; gap: 4px; min-width: 0; min-height: 76px;
+  background: var(--b); border: 2px solid var(--c); border-radius: 10px; padding: 4px 5px 5px;
+}
+.rm-room.hosp { --c: var(--rm-hosp); --b: var(--rm-hosp-bg); }
+.rm-room.leave { --c: var(--rm-leave); --b: var(--rm-leave-bg); }
+.rm-room.plan { --c: var(--rm-plan); --b: var(--rm-plan-bg); }
+.rm-room.empty { --c: var(--rm-empty); --b: var(--rm-empty-bg); border-style: dashed; }
+.rm-no { font-size: 11px; font-weight: 800; color: var(--c); line-height: 1.2; }
+.rm-room.live .rm-no { color: #15803d; }
+.rm-empty { font-size: 12px; font-weight: 700; color: #8a94a3; }
+.rm-p {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 3px; width: 100%; min-width: 0; text-align: left;
+  background: transparent; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; border-radius: 6px;
+}
+.rm-p:active { background: rgba(0, 0, 0, .05); }
+.rm-p.is-plan { border-top: 1px dashed var(--rm-plan); padding-top: 4px; }
+.rm-room.empty .rm-p.is-plan, .rm-room.plan .rm-p.is-plan { border-top: 0; padding-top: 0; }
+.rm-name { font-size: 13px; font-weight: 800; color: #1d2a44; line-height: 1.3; overflow-wrap: anywhere; word-break: keep-all; }
+.rm-name small { font-size: 10px; font-weight: 700; margin-left: 1px; color: #556; }
+.rm-p.is-plan .rm-name { color: #4b3aa8; }
+.rm-tag {
+  display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 4px; max-width: 100%; border-radius: 6px; padding: 1px 5px;
+  font-size: 10px; font-weight: 800; color: #fff; background: var(--t); line-height: 1.45;
+}
+.rm-tag em { font-style: normal; font-weight: 700; opacity: .92; }
+.rm-tag.hosp { --t: var(--rm-hosp); } .rm-tag.leave { --t: var(--rm-leave); } .rm-tag.plan { --t: var(--rm-plan); }
+
+/* 図面にない部屋の一覧 */
+.rm-restlist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+
+/* 利用者一覧の入口ボタン（白地に紫の線。主ボタン「利用者を探す」とぶつからないように控えめに） */
+.rm-entry {
+  display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 48px; border-radius: 14px;
+  background: #fff; border: 2px solid #b9b0f3; color: #3b2fa0; font-size: 14px; font-weight: 800; text-decoration: none;
+  box-shadow: 0 2px 8px rgba(90, 70, 220, .14);
+}
+.rm-entry:active { background: var(--cl-chip-on); }
+.rm-entry svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+
+@media (min-width: 520px) {
+  .rm-room { min-height: 84px; padding: 6px 8px 8px; }
+  .rm-name { font-size: 14px; }
+  .rm-tag { font-size: 11px; }
+  .rm-restlist { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
