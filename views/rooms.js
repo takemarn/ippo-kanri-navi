@@ -1,8 +1,8 @@
-/* 部屋の図面ビュー（#rooms）。利用者一覧（#users）の「部屋のビューを見る」から入る
+/* 部屋の図面ビュー（#rooms）。利用者一覧（#users）の「利用者を探す」のすぐ下の「施設ビュー」ボタンから入る。見出しは「モア一津屋 部屋のビュー一覧」
    目的: 非常勤の職員が出勤したとき、どの部屋にだれがいて、だれが入院中・退去予定・入居予定か、空室はどこかをパッと見られる
    並び: 今日の日付と人数のまとめ → 階へ飛ぶボタン → 色の見方 → 1階・2階・3階…を1ページに縦に続けて（階の名前はスクロール中も上に残る）
          → 図面にない部屋・部屋番号がない方（いれば）。部屋の中の名前を押すと、その方の利用者操作（#user）へ
-   部屋の並び: views/rooms-layout.js（window.IPPO_ROOM_LAYOUT）。いまは見本の並び。図面ができたら、そのファイルだけ書きかえる
+   部屋の並び: views/rooms-layout.js（window.IPPO_ROOM_LAYOUT）。いまは管理シートの部屋番号から作った並び（位置は図面ではない）。図面ができたら、そのファイルだけ書きかえる
      並びが見本のままで利用者が本物（CLIENTS_API_URL あり）のときは、部屋番号から階と並びを自動で作る（autoLayout）
    利用者: 利用者一覧と同じ searchClients の全員の一覧（views/clients.js の loadAll。1分以内に読んだ分があれば先に出し、裏で読み直す）
      使う項目: 利用者ID・氏名・施設名・部屋番号・ステータス（居住中・入居予定・入院中・退居）と、あれば 入居日・退居日・入院中・入院日
@@ -13,7 +13,9 @@
   var I = window.IPPO, app = I.app, esc = I.esc;
   var K = I.clientsKit;
   if (!K) return;
-  K.EN['部屋のビュー'] = 'ROOMS';
+  // 画面とボタンの名前は施設名入り（「モア一津屋 部屋のビュー一覧」）。施設名は見られる施設（K.facilities()）から取るので、施設が変わっても直さなくてよい。
+  // 施設が2つ以上なら「部屋のビュー一覧」だけにする
+  function title() { var f = K.facilities(); return (f.length === 1 ? f[0] + ' ' : '') + '部屋のビュー一覧'; }
 
   var WD = '日月火水木金土';
   function isDay(d) { return /^\d{4}-\d{2}-\d{2}$/.test(String(d || '')); }
@@ -83,8 +85,11 @@
   // ---------- 画面 ----------
   function view() {
     var cur = K.cur();
-    app.innerHTML = K.shell('部屋のビュー', '', '#users',
+    var t = title();
+    K.EN[t] = 'ROOMS';
+    app.innerHTML = K.shell(t, '入居者がいない部屋は「空室」として出します。', '#users',
       '<div id="rm-body">' + K.skel('部屋と入居者を読み込み中...', 3) + '</div>');
+    var h1 = app.querySelector('.cl-head h1'); if (h1) h1.classList.add('rm-title'); // 施設名と「部屋のビュー一覧」の間で折り返す
     K.trackClicks(function (e) {
       var p = e.target.closest('[data-rm-client]');
       if (p) {

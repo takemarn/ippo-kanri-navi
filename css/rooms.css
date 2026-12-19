@@ -123,3 +123,6 @@
   .rm-tag { font-size: 11px; }
   .rm-restlist { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+/* 見出し「モア一津屋 部屋のビュー一覧」は言葉の途中で折り返さない（施設名のあとの空白で折り返す） */
+.cl-head h1.rm-title { word-break: keep-all; overflow-wrap: anywhere; }
