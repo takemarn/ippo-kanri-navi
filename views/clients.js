@@ -284,13 +284,13 @@
       : '<section class="cl-shell"><div class="cl-head"><div class="cl-h"><small aria-hidden="true">' + EN.利用者管理 + '</small><h1>利用者管理</h1></div></div><p class="cl-sub">' + esc(lead) + '</p>';
     app.innerHTML = (I.menuHead ? I.menuHead() : '') + top + (
       ((VISIT || I.DEMO) && I.views['visit-today'] ? '<a class="cl-go vt-entry" href="#visit-today"><svg class="cl-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4M8 14l2 2 4-4"/></svg>今日の訪問から看護記録を書く</a>' : '') +
-      // 部屋の図面ビュー（views/rooms.js）: どの部屋にだれがいて、入院中・退去予定・入居予定・空室はどこかを1ページで見る
-      (I.views.rooms ? '<a class="rm-entry" href="#rooms"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 12h18M10 4v8M15 12v8"/></svg>部屋のビューを見る</a>' : '') +
       lab('利用者を探す', 'FIND CLIENTS', true, 'h2') +
       sec('名前で探す', '<input id="cl-name" class="cl-input" type="search" enterkeyhint="search" aria-label="名前で探す" placeholder="例: みほん（名字だけ・ふりがなでも可）" value="' + esc(cur.q.氏名) + '" autocomplete="off">', '', 'NAME') +
       sec('いまの状態', chips('st', STATUS, cur.q.ステータス, true, 'いまの状態'), '選ばなければ、すべての状態の方が出ます。', 'STATUS') +
       sec('施設', chips('fac', facilities(), cur.q.施設, true, '施設'), '', 'FACILITY') +
       '<button type="button" class="cl-go" id="cl-search"><svg class="cl-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>利用者を探す</button>' +
+      // 施設の部屋ビュー（views/rooms.js）: 施設の部屋ごとに、だれがいるか・入院中・退去予定・入居予定・空室を1ページで見る。「利用者を探す」のすぐ下（2026-12-19 たけしさんの指定）
+      (I.views.rooms ? '<a class="rm-entry" href="#rooms"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 12h18M10 4v8M15 12v8"/></svg>施設の部屋ビュー</a>' : '') +
       (canNote() ? '<hr class="cl-hr">' + lab('申し送り一覧', 'HANDOVERS', true, 'h2') + '<p class="cl-desc cl-out">施設を押すと、その施設の全員の申し送りを新しい順に見られます。</p>' +
         '<div class="cl-ops cl-facs">' + facilities().map(facCard).join('') + '</div>' : '') +
       (RO ? '<p class="cl-note">' + (VISIT ? 'いまは利用者の情報を見ることと、記録（申し送り・看護・介護・施設・往診・訪問歯科・鍼灸・訪問美容）を書くことができます。' : 'いまは利用者の情報を見ることができます。記録を書く・探すのは、まだ使えません。') + '</p><div id="cl-live-new"></div>' : '<hr class="cl-hr">' +
