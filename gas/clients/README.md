@@ -35,6 +35,7 @@
    - `LINE_CHANNEL_ID`：LIFF を作った LINE ログインチャネルのチャネルID
    - `STAFF_LINE_IDS`：管理者の LINE ユーザーID（改行かカンマ区切り）。ほかの職員はアプリの「職員の許可」で足す
    - 任意: `FACILITY`（施設名）、`WRITE_FROM`（書ける列の始まり）、`REQ_SHEET`・`LOG_SHEET`（申請・変更履歴のシート名）
+   - 任意: `DISCORD_WEBHOOK_URL` など（申請・承認・許可待ちを Discord に通知する。`gas/discord/README.md`）
 3. エディタで `checkRead` を実行して、人数と書ける列の数が出るか確かめる。このとき Google の許可画面が出たら、持ち主が許可する（スプレッドシートを「見る・編集する」）
 4. デプロイ → デプロイを管理 → 今のデプロイを編集 → 新バージョン。URL は変わらない（初めてなら 新しいデプロイ → ウェブアプリ、実行ユーザー「自分」、アクセス「全員」）
 5. URL を `config.js` の `CLIENTS_API_URL` に入れる
